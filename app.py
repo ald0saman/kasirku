@@ -429,8 +429,19 @@ def transaksi_page(jenis):
         jenis=jenis,
         orang=repo_orang.semua(),
         barang=daftar_barang,
-        riwayat=laporan_repo.riwayat(jenis),
         ppn_default=11.0,
+    )
+
+
+@app.get('/transaksi/<jenis>/riwayat')
+@login_required
+def riwayat_transaksi(jenis):
+    if jenis not in ('pembelian', 'penjualan'):
+        abort(404)
+    return render_template(
+        'transaksi_riwayat.html',
+        jenis=jenis,
+        riwayat=laporan_repo.riwayat(jenis),
     )
 
 

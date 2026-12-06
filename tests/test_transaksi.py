@@ -406,6 +406,18 @@ def test_pos_ui_checkout_json_detail_dan_retur_route(monkeypatch):
     assert 'pos-mobile-sticky' in html
     assert 'Cetak Struk 80mm (PDF)' in html
     assert 'cartList.innerHTML' not in html
+    assert 'Kasir / Penjualan' not in html
+    assert 'Riwayat Penjualan Terbaru' not in html
+    assert '/transaksi/penjualan/riwayat' in html
+
+    # Halaman riwayat penjualan & pembelian terpisah
+    resp_riwayat_jual = client.get('/transaksi/penjualan/riwayat')
+    assert resp_riwayat_jual.status_code == 200
+    assert 'Riwayat Penjualan' in resp_riwayat_jual.get_data(as_text=True)
+
+    resp_riwayat_beli = client.get('/transaksi/pembelian/riwayat')
+    assert resp_riwayat_beli.status_code == 200
+    assert 'Riwayat Pembelian' in resp_riwayat_beli.get_data(as_text=True)
 
     # Checkout JSON gagal (bayar kurang) -> 400
     resp_fail = client.post(

@@ -38,60 +38,68 @@
             </button>
         </div>
 
-        <nav class="flex-1 overflow-y-auto p-3 space-y-1">
+        <nav class="flex-1 overflow-y-auto p-3 space-y-4">
             {% set endpoint = request.endpoint or '' %}
             {% set jenis_arg = request.view_args.get('jenis') if request.view_args else '' %}
 
-            <a
-                href="{{ url_for('index') }}"
-                class="flex items-center gap-3 px-3 min-h-[44px] rounded-md text-sm transition-colors duration-150 {{ 'bg-primary-50 text-primary-600 font-semibold' if endpoint == 'index' else 'text-text-secondary hover:bg-neutral-100 hover:text-text-primary' }}"
-            >
-                <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
-                <span>Dashboard</span>
-            </a>
+            <div class="space-y-1">
+                <a
+                    href="{{ url_for('index') }}"
+                    class="flex items-center gap-3 px-3 min-h-[44px] rounded-md text-sm transition-colors duration-150 {{ 'bg-primary-50 text-primary-600 font-semibold' if endpoint == 'index' else 'text-text-secondary hover:bg-neutral-100 hover:text-text-primary' }}"
+                >
+                    <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                    <span>Dashboard</span>
+                </a>
+            </div>
 
-            <a
-                href="{{ url_for('transaksi_page', jenis='penjualan') }}"
-                class="flex items-center gap-3 px-3 min-h-[44px] rounded-md text-sm transition-colors duration-150 {{ 'bg-primary-50 text-primary-600 font-semibold' if endpoint == 'transaksi_page' and jenis_arg == 'penjualan' else 'text-text-secondary hover:bg-neutral-100 hover:text-text-primary' }}"
-            >
-                <i data-lucide="shopping-cart" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
-                <span>Kasir / Penjualan</span>
-            </a>
+            <div class="pt-3 border-t border-border space-y-1">
+                <p class="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-neutral-500">Transaksi</p>
+                <a
+                    href="{{ url_for('transaksi_page', jenis='penjualan') }}"
+                    class="flex items-center gap-3 px-3 min-h-[44px] rounded-md text-sm transition-colors duration-150 {{ 'bg-primary-50 text-primary-600 font-semibold' if endpoint in ('transaksi_page', 'riwayat_transaksi', 'transaksi_detail') and jenis_arg == 'penjualan' else 'text-text-secondary hover:bg-neutral-100 hover:text-text-primary' }}"
+                >
+                    <i data-lucide="shopping-cart" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                    <span>Penjualan</span>
+                </a>
 
-            <a
-                href="{{ url_for('transaksi_page', jenis='pembelian') }}"
-                class="flex items-center gap-3 px-3 min-h-[44px] rounded-md text-sm transition-colors duration-150 {{ 'bg-primary-50 text-primary-600 font-semibold' if endpoint == 'transaksi_page' and jenis_arg == 'pembelian' else 'text-text-secondary hover:bg-neutral-100 hover:text-text-primary' }}"
-            >
-                <i data-lucide="package-plus" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
-                <span>Pembelian</span>
-            </a>
+                <a
+                    href="{{ url_for('transaksi_page', jenis='pembelian') }}"
+                    class="flex items-center gap-3 px-3 min-h-[44px] rounded-md text-sm transition-colors duration-150 {{ 'bg-primary-50 text-primary-600 font-semibold' if endpoint in ('transaksi_page', 'riwayat_transaksi', 'transaksi_detail') and jenis_arg == 'pembelian' else 'text-text-secondary hover:bg-neutral-100 hover:text-text-primary' }}"
+                >
+                    <i data-lucide="package-plus" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                    <span>Pembelian</span>
+                </a>
+            </div>
 
-            <a
-                href="{{ url_for('masterbarang') }}"
-                class="flex items-center gap-3 px-3 min-h-[44px] rounded-md text-sm transition-colors duration-150 {{ 'bg-primary-50 text-primary-600 font-semibold' if endpoint == 'masterbarang' else 'text-text-secondary hover:bg-neutral-100 hover:text-text-primary' }}"
-            >
-                <i data-lucide="package" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
-                <span>Barang</span>
-            </a>
+            <div class="pt-3 border-t border-border space-y-1">
+                <p class="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-neutral-500">Master Data</p>
+                <a
+                    href="{{ url_for('masterbarang') }}"
+                    class="flex items-center gap-3 px-3 min-h-[44px] rounded-md text-sm transition-colors duration-150 {{ 'bg-primary-50 text-primary-600 font-semibold' if endpoint == 'masterbarang' else 'text-text-secondary hover:bg-neutral-100 hover:text-text-primary' }}"
+                >
+                    <i data-lucide="package" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                    <span>Barang</span>
+                </a>
 
-            <a
-                href="{{ url_for('masterpelanggan') }}"
-                class="flex items-center gap-3 px-3 min-h-[44px] rounded-md text-sm transition-colors duration-150 {{ 'bg-primary-50 text-primary-600 font-semibold' if endpoint == 'masterpelanggan' else 'text-text-secondary hover:bg-neutral-100 hover:text-text-primary' }}"
-            >
-                <i data-lucide="users" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
-                <span>Pelanggan</span>
-            </a>
+                <a
+                    href="{{ url_for('masterpelanggan') }}"
+                    class="flex items-center gap-3 px-3 min-h-[44px] rounded-md text-sm transition-colors duration-150 {{ 'bg-primary-50 text-primary-600 font-semibold' if endpoint == 'masterpelanggan' else 'text-text-secondary hover:bg-neutral-100 hover:text-text-primary' }}"
+                >
+                    <i data-lucide="users" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                    <span>Pelanggan</span>
+                </a>
 
-            <a
-                href="{{ url_for('mastersupplier') }}"
-                class="flex items-center gap-3 px-3 min-h-[44px] rounded-md text-sm transition-colors duration-150 {{ 'bg-primary-50 text-primary-600 font-semibold' if endpoint == 'mastersupplier' else 'text-text-secondary hover:bg-neutral-100 hover:text-text-primary' }}"
-            >
-                <i data-lucide="truck" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
-                <span>Supplier</span>
-            </a>
+                <a
+                    href="{{ url_for('mastersupplier') }}"
+                    class="flex items-center gap-3 px-3 min-h-[44px] rounded-md text-sm transition-colors duration-150 {{ 'bg-primary-50 text-primary-600 font-semibold' if endpoint == 'mastersupplier' else 'text-text-secondary hover:bg-neutral-100 hover:text-text-primary' }}"
+                >
+                    <i data-lucide="truck" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                    <span>Supplier</span>
+                </a>
+            </div>
 
             {% if current_user and current_user.role == 'admin' %}
-            <div class="pt-3 mt-3 border-t border-border">
+            <div class="pt-3 border-t border-border space-y-1">
                 <p class="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-neutral-500">Admin</p>
                 <a
                     href="{{ url_for('users_page') }}"
