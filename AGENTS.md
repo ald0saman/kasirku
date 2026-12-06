@@ -40,7 +40,7 @@ pos_oop/
 | **Test (Semua)** | `.venv/bin/python -m pytest -v` |
 | **Test (Satu File)** | `.venv/bin/python -m pytest tests/test_models.py -v` |
 | **Lint / Format** | `TODO: Tentukan linter/formatter (mis. ruff atau black) dan perintahnya` |
-| **Build (CSS)** | `TODO: Tambahkan perintah compile Tailwind CSS ke static/css/app.css` |
+| **Build (CSS)** | `npm exec --yes --package=tailwindcss@3 -- tailwindcss -i static/css/input.css -o static/css/app.css --minify` |
 
 ## 5. Yang TIDAK Boleh Dilakukan
 - **Jangan gunakan CDN eksternal** untuk CSS atau ikon (aplikasi wajib 100% *offline-ready*).
