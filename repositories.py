@@ -1,4 +1,5 @@
 """Semua akses baca/tulis master data disimpan dalam repository, bukan route Flask."""
+from datetime import date
 from database import Database
 from models import Barang, Pelanggan, Supplier, User
 
@@ -423,6 +424,183 @@ class LaporanRepository:
                     'ppn_default': 11.0,
                     'footer_struk': 'Terima kasih telah berbelanja',
                 }
+        finally:
+            conn.close()
+
+    @staticmethod
+    def _resolusi_filter_periode(
+        periode: str,
+        tanggal_ref: str | None = None,
+        bulan_ref: str | None = None,
+        tahun_ref: int | str | None = None,
+    ) -> tuple[str, str, tuple, str, str, int, str]:
+        """Validasi dan normalisasi filter periode laporan penjualan."""
+        periode_norm = (periode or 'harian').strip().lower()
+        hari_ini = date.today()
+        tanggal_val = (tanggal_ref or hari_ini.isoformat()).strip()
+        bulan_val = (bulan_ref or hari_ini.strftime('%Y-%m')).strip()
+        tahun_raw = str(tahun_ref).strip() if tahun_ref not in (None, '') else str(hari_ini.year)
+
+        try:
+            date.fromisoformat(tanggal_val)
+        except ValueError as err:
+            raise ValueError('Format tanggal/periode tidak valid. Pilih ulang periode.') from err
+
+        try:
+            bagian_bulan = bulan_val.split('-')
+            if len(bagian_bulan) != 2 or len(bagian_bulan[0]) != 4:
+                raise ValueError
+            tahun_b, bulan_b = int(bagian_bulan[0]), int(bagian_bulan[1])
+            if not (1900 <= tahun_b <= 2100 and 1 <= bulan_b <= 12):
+                raise ValueError
+        except ValueError as err:
+            raise ValueError('Format tanggal/periode tidak valid. Pilih ulang periode.') from err
+
+        try:
+            tahun_val = int(tahun_raw)
+            if not (1900 <= tahun_val <= 2100):
+                raise ValueError
+        except ValueError as err:
+            raise ValueError('Format tanggal/periode tidak valid. Pilih ulang periode.') from err
+
+        if periode_norm == 'harian':
+            return (
+                periode_norm,
+                'DATE(p.tanggal) = %s',
+                (tanggal_val,),
+                tanggal_val,
+                bulan_val,
+                tahun_val,
+                f'Harian ({tanggal_val})',
+            )
+        if periode_norm == 'bulanan':
+            return (
+                periode_norm,
+                'YEAR(p.tanggal) = %s AND MONTH(p.tanggal) = %s',
+                (tahun_b, bulan_b),
+                tanggal_val,
+                bulan_val,
+                tahun_val,
+                f'Bulanan ({bulan_val})',
+            )
+        if periode_norm == 'tahunan':
+            return (
+                periode_norm,
+                'YEAR(p.tanggal) = %s',
+                (tahun_val,),
+                tanggal_val,
+                bulan_val,
+                tahun_val,
+                f'Tahunan ({tahun_val})',
+            )
+        raise ValueError('Periode laporan harus harian, bulanan, atau tahunan')
+
+    def laporan_penjualan(
+        self,
+        periode: str = 'harian',
+        tanggal_ref: str | None = None,
+        bulan_ref: str | None = None,
+        tahun_ref: int | str | None = None,
+    ) -> dict:
+        """Hitung ringkasan KPI, HPP, laba kotor, breakdown metode bayar, dan daftar penjualan."""
+        (
+            periode_norm,
+            where_sql,
+            params,
+            tanggal_val,
+            bulan_val,
+            tahun_val,
+            label_periode,
+        ) = self._resolusi_filter_periode(periode, tanggal_ref, bulan_ref, tahun_ref)
+
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    f"""SELECT COUNT(*) AS total_transaksi,
+                               COALESCE(SUM(p.grand_total), 0) AS omzet,
+                               COALESCE(SUM(p.diskon_nominal), 0) AS total_diskon,
+                               COALESCE(SUM(p.ppn_nominal), 0) AS total_ppn
+                        FROM penjualan p
+                        WHERE {where_sql}""",
+                    params,
+                )
+                stat = cur.fetchone()
+                total_transaksi = int(stat['total_transaksi'])
+                omzet = int(stat['omzet'])
+                total_diskon = int(stat['total_diskon'])
+                total_ppn = int(stat['total_ppn'])
+
+                cur.execute(
+                    f"""SELECT COALESCE(SUM(pd.harga_beli * pd.jumlah), 0) AS hpp
+                        FROM penjualan p
+                        JOIN penjualan_detail pd ON pd.penjualan_id = p.id
+                        WHERE {where_sql}""",
+                    params,
+                )
+                hpp_row = cur.fetchone()
+                hpp = int(hpp_row['hpp'])
+
+                cur.execute(
+                    f"""SELECT p.metode_bayar,
+                               COUNT(*) AS jumlah_transaksi,
+                               COALESCE(SUM(p.grand_total), 0) AS total_nominal
+                        FROM penjualan p
+                        WHERE {where_sql}
+                        GROUP BY p.metode_bayar
+                        ORDER BY total_nominal DESC""",
+                    params,
+                )
+                breakdown_metode = [
+                    {
+                        'metode_bayar': r['metode_bayar'],
+                        'jumlah_transaksi': int(r['jumlah_transaksi']),
+                        'total_nominal': int(r['total_nominal']),
+                    }
+                    for r in cur.fetchall()
+                ]
+
+                cur.execute(
+                    f"""SELECT p.id, p.no_faktur, p.tanggal, pl.nama AS nama_pelanggan,
+                               u.nama_lengkap AS nama_kasir, p.metode_bayar,
+                               p.subtotal, p.diskon_nominal, p.ppn_nominal, p.grand_total,
+                               COALESCE(SUM(pd.harga_beli * pd.jumlah), 0) AS hpp
+                        FROM penjualan p
+                        JOIN masterpelanggan pl ON pl.id = p.pelanggan_id
+                        JOIN users u ON u.id = p.user_id
+                        LEFT JOIN penjualan_detail pd ON pd.penjualan_id = p.id
+                        WHERE {where_sql}
+                        GROUP BY p.id, p.no_faktur, p.tanggal, pl.nama, u.nama_lengkap,
+                                 p.metode_bayar, p.subtotal, p.diskon_nominal,
+                                 p.ppn_nominal, p.grand_total
+                        ORDER BY p.tanggal DESC, p.id DESC""",
+                    params,
+                )
+                transaksi_list = []
+                for row in cur.fetchall():
+                    item = dict(row)
+                    item['grand_total'] = int(item['grand_total'])
+                    item['hpp'] = int(item['hpp'])
+                    item['laba_kotor'] = item['grand_total'] - item['hpp']
+                    transaksi_list.append(item)
+
+            return {
+                'periode': periode_norm,
+                'tanggal_ref': tanggal_val,
+                'bulan_ref': bulan_val,
+                'tahun_ref': str(tahun_val),
+                'label_periode': label_periode,
+                'ringkasan': {
+                    'total_transaksi': total_transaksi,
+                    'omzet': omzet,
+                    'total_diskon': total_diskon,
+                    'total_ppn': total_ppn,
+                    'hpp': hpp,
+                    'laba_kotor': omzet - hpp,
+                },
+                'breakdown_metode': breakdown_metode,
+                'transaksi': transaksi_list,
+            }
         finally:
             conn.close()
 

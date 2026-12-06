@@ -343,3 +343,191 @@ class PdfGenerator:
 
         doc.build(elemen)
         return buf.getvalue()
+
+    def laporan_penjualan_pdf(self, laporan: dict, toko: dict | None = None) -> bytes:
+        """Generate PDF Laporan Penjualan periode (Harian/Bulanan/Tahunan) ukuran A4."""
+        info_toko = self._toko_aman(toko)
+        ringkasan = laporan.get('ringkasan') or {}
+        breakdown = laporan.get('breakdown_metode') or []
+        transaksi = laporan.get('transaksi') or []
+        label_periode = laporan.get('label_periode') or '-'
+
+        buf = BytesIO()
+        doc = SimpleDocTemplate(
+            buf,
+            pagesize=A4,
+            leftMargin=14 * mm,
+            rightMargin=14 * mm,
+            topMargin=14 * mm,
+            bottomMargin=14 * mm,
+        )
+
+        styles = getSampleStyleSheet()
+        s_title = ParagraphStyle(
+            'Lap_Title', parent=styles['Normal'], fontName='Helvetica-Bold',
+            fontSize=14, leading=17, textColor=WARNA_PRIMER,
+        )
+        s_sub = ParagraphStyle(
+            'Lap_Sub', parent=styles['Normal'], fontName='Helvetica',
+            fontSize=8.5, leading=11, textColor=WARNA_SEKUNDER,
+        )
+        s_section = ParagraphStyle(
+            'Lap_Section', parent=styles['Normal'], fontName='Helvetica-Bold',
+            fontSize=10, leading=13, textColor=WARNA_TEKS,
+        )
+        s_normal = ParagraphStyle(
+            'Lap_Normal', parent=styles['Normal'], fontName='Helvetica',
+            fontSize=8.5, leading=11.5, textColor=WARNA_TEKS,
+        )
+        s_right = ParagraphStyle(
+            'Lap_Right', parent=styles['Normal'], fontName='Helvetica',
+            fontSize=8.5, leading=11.5, alignment=TA_RIGHT, textColor=WARNA_TEKS,
+        )
+        s_bold_right = ParagraphStyle(
+            'Lap_BoldRight', parent=styles['Normal'], fontName='Helvetica-Bold',
+            fontSize=9, leading=12, alignment=TA_RIGHT, textColor=WARNA_PRIMER,
+        )
+        s_th = ParagraphStyle(
+            'Lap_TH', parent=styles['Normal'], fontName='Helvetica-Bold',
+            fontSize=8.5, leading=11, textColor=colors.white,
+        )
+        s_th_right = ParagraphStyle(
+            'Lap_THRight', parent=styles['Normal'], fontName='Helvetica-Bold',
+            fontSize=8.5, leading=11, alignment=TA_RIGHT, textColor=colors.white,
+        )
+
+        header_top = Table(
+            [[
+                Paragraph(
+                    f"<b>{_esc(info_toko['nama_toko'])}</b><br/>"
+                    f"<font size='8.5' color='#475569'>{_esc(info_toko['alamat'])} | Telp: {_esc(info_toko['telepon'])}</font>",
+                    s_title,
+                ),
+                Paragraph(
+                    f"<b>LAPORAN PENJUALAN</b><br/>"
+                    f"<font size='9' color='#0F172A'>Periode: {_esc(label_periode)}</font>",
+                    ParagraphStyle('Lap_RightTitle', parent=s_title, alignment=TA_RIGHT, fontSize=12),
+                ),
+            ]],
+            colWidths=[106 * mm, 76 * mm],
+        )
+        header_top.setStyle(TableStyle([
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 0),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+            ('LINEBELOW', (0, 0), (-1, 0), 1.5, WARNA_PRIMER),
+            ('BOTTOMPADDING', (0, 0), (-1, 0), 3.5 * mm),
+        ]))
+
+        kpi_rows = [
+            [
+                Paragraph('Transaksi', s_th),
+                Paragraph('Omzet', s_th_right),
+                Paragraph('Diskon', s_th_right),
+                Paragraph('PPN', s_th_right),
+                Paragraph('HPP', s_th_right),
+                Paragraph('Laba Kotor', s_th_right),
+            ],
+            [
+                Paragraph(f"<b>{int(ringkasan.get('total_transaksi', 0))}</b>", s_normal),
+                Paragraph(f"<b>{_rp(ringkasan.get('omzet', 0))}</b>", s_right),
+                Paragraph(f"<b>{_rp(ringkasan.get('total_diskon', 0))}</b>", s_right),
+                Paragraph(f"<b>{_rp(ringkasan.get('total_ppn', 0))}</b>", s_right),
+                Paragraph(f"<b>{_rp(ringkasan.get('hpp', 0))}</b>", s_right),
+                Paragraph(f"<b>{_rp(ringkasan.get('laba_kotor', 0))}</b>", s_bold_right),
+            ],
+        ]
+        t_kpi = Table(kpi_rows, colWidths=[22 * mm, 34 * mm, 30 * mm, 30 * mm, 33 * mm, 33 * mm])
+        t_kpi.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), WARNA_PRIMER),
+            ('BACKGROUND', (0, 1), (-1, 1), WARNA_LATAR),
+            ('GRID', (0, 0), (-1, -1), 0.5, WARNA_BORDER),
+            ('TOPPADDING', (0, 0), (-1, -1), 5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+            ('LEFTPADDING', (0, 0), (-1, -1), 6),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 6),
+        ]))
+
+        elemen = [header_top, Spacer(1, 5 * mm), t_kpi, Spacer(1, 5 * mm)]
+
+        elemen.append(Paragraph('Ringkasan Metode Bayar', s_section))
+        elemen.append(Spacer(1, 2 * mm))
+        metode_rows = [[
+            Paragraph('Metode Bayar', s_th),
+            Paragraph('Jumlah Transaksi', s_th_right),
+            Paragraph('Total Nominal', s_th_right),
+        ]]
+        if breakdown:
+            for row in breakdown:
+                metode_rows.append([
+                    Paragraph(_esc(row.get('metode_bayar', '-')), s_normal),
+                    Paragraph(str(int(row.get('jumlah_transaksi', 0))), s_right),
+                    Paragraph(_rp(row.get('total_nominal', 0)), s_right),
+                ])
+        else:
+            metode_rows.append([Paragraph('-', s_normal), Paragraph('0', s_right), Paragraph(_rp(0), s_right)])
+
+        t_metode = Table(metode_rows, colWidths=[82 * mm, 44 * mm, 56 * mm], repeatRows=1)
+        t_metode.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), WARNA_PRIMER),
+            ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, WARNA_LATAR]),
+            ('GRID', (0, 0), (-1, -1), 0.5, WARNA_BORDER),
+            ('TOPPADDING', (0, 0), (-1, -1), 4),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+            ('LEFTPADDING', (0, 0), (-1, -1), 6),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 6),
+        ]))
+        elemen.extend([t_metode, Spacer(1, 5 * mm)])
+
+        elemen.append(Paragraph('Rincian Transaksi Penjualan', s_section))
+        elemen.append(Spacer(1, 2 * mm))
+        trx_rows = [[
+            Paragraph('No', s_th),
+            Paragraph('No Faktur', s_th),
+            Paragraph('Tanggal', s_th),
+            Paragraph('Pelanggan', s_th),
+            Paragraph('Metode', s_th),
+            Paragraph('Omzet', s_th_right),
+            Paragraph('HPP', s_th_right),
+            Paragraph('Laba Kotor', s_th_right),
+        ]]
+        if transaksi:
+            for idx, tr in enumerate(transaksi, start=1):
+                trx_rows.append([
+                    Paragraph(str(idx), s_normal),
+                    Paragraph(_esc(tr.get('no_faktur', '-')), s_normal),
+                    Paragraph(_esc(tr.get('tanggal', '-')), s_normal),
+                    Paragraph(_esc(tr.get('nama_pelanggan', '-')), s_normal),
+                    Paragraph(_esc(tr.get('metode_bayar', '-')), s_normal),
+                    Paragraph(_rp(tr.get('grand_total', 0)), s_right),
+                    Paragraph(_rp(tr.get('hpp', 0)), s_right),
+                    Paragraph(_rp(tr.get('laba_kotor', 0)), s_right),
+                ])
+        else:
+            trx_rows.append([
+                Paragraph('Tidak ada transaksi penjualan pada periode yang dipilih.', s_sub),
+                '', '', '', '', '', '', '',
+            ])
+
+        t_trx = Table(
+            trx_rows,
+            colWidths=[9 * mm, 29 * mm, 26 * mm, 30 * mm, 16 * mm, 24 * mm, 24 * mm, 24 * mm],
+            repeatRows=1,
+        )
+        trx_style = [
+            ('BACKGROUND', (0, 0), (-1, 0), WARNA_PRIMER),
+            ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, WARNA_LATAR]),
+            ('GRID', (0, 0), (-1, -1), 0.5, WARNA_BORDER),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('TOPPADDING', (0, 0), (-1, -1), 4),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+            ('LEFTPADDING', (0, 0), (-1, -1), 4),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 4),
+        ]
+        if not transaksi:
+            trx_style.append(('SPAN', (0, 1), (-1, 1)))
+        t_trx.setStyle(TableStyle(trx_style))
+        elemen.append(t_trx)
+
+        doc.build(elemen)
+        return buf.getvalue()

@@ -516,5 +516,60 @@ def retur_transaksi(jenis, id_transaksi):
     return redirect(url_for('transaksi_detail', jenis=jenis, id_transaksi=id_transaksi))
 
 
+def _ambil_filter_laporan() -> tuple[str, str | None, str | None, str | None]:
+    periode = (request.args.get('periode') or 'harian').strip().lower()
+    tanggal_ref = (request.args.get('tanggal_ref') or '').strip() or None
+    bulan_ref = (request.args.get('bulan_ref') or '').strip() or None
+    tahun_ref = (request.args.get('tahun_ref') or '').strip() or None
+    return periode, tanggal_ref, bulan_ref, tahun_ref
+
+
+@app.get('/laporan')
+@login_required
+@role_required('admin')
+def laporan_page():
+    periode, tanggal_ref, bulan_ref, tahun_ref = _ambil_filter_laporan()
+    try:
+        laporan = laporan_repo.laporan_penjualan(
+            periode=periode,
+            tanggal_ref=tanggal_ref,
+            bulan_ref=bulan_ref,
+            tahun_ref=tahun_ref,
+        )
+    except ValueError as error:
+        flash(str(error), 'danger')
+        laporan = laporan_repo.laporan_penjualan('harian')
+    return render_template('laporan.html', laporan=laporan)
+
+
+@app.get('/laporan/pdf')
+@login_required
+@role_required('admin')
+def laporan_pdf():
+    periode, tanggal_ref, bulan_ref, tahun_ref = _ambil_filter_laporan()
+    try:
+        laporan = laporan_repo.laporan_penjualan(
+            periode=periode,
+            tanggal_ref=tanggal_ref,
+            bulan_ref=bulan_ref,
+            tahun_ref=tahun_ref,
+        )
+    except ValueError as error:
+        abort(400, description=str(error))
+
+    if laporan['ringkasan']['total_transaksi'] == 0:
+        abort(400, description='Tidak ada data untuk diekspor.')
+
+    toko = laporan_repo.profil_toko() if hasattr(laporan_repo, 'profil_toko') else None
+    pdf_bytes = pdf_gen.laporan_penjualan_pdf(laporan, toko=toko)
+    return Response(
+        pdf_bytes,
+        mimetype='application/pdf',
+        headers={
+            'Content-Disposition': f'attachment; filename="laporan-penjualan-{laporan["periode"]}.pdf"'
+        },
+    )
+
+
 if __name__ == '__main__':
     app.run(debug=os.getenv('FLASK_DEBUG', '0') == '1')

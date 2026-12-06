@@ -1,0 +1,276 @@
+{% extends 'base.html' %}
+{% import 'components.html' as ui %}
+
+{% block title %}Laporan Penjualan — Kasir Toko OOP{% endblock %}
+{% block page_title %}Laporan Penjualan{% endblock %}
+
+{% block content %}
+{% set ringkasan = laporan.ringkasan %}
+{% set ada_data = ringkasan.total_transaksi > 0 %}
+<div class="space-y-6">
+    {# Header & Primary Action #}
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h2 class="text-xl font-bold text-text-primary">Laporan Penjualan</h2>
+            <p class="text-sm text-text-secondary">
+                Periode aktif: <span class="font-semibold text-text-primary">{{ laporan.label_periode }}</span>
+            </p>
+        </div>
+        <div class="flex flex-col sm:items-end gap-1">
+            {% if ada_data %}
+            <a
+                id="btn-export-pdf"
+                href="{{ url_for('laporan_pdf', periode=laporan.periode, tanggal_ref=laporan.tanggal_ref, bulan_ref=laporan.bulan_ref, tahun_ref=laporan.tahun_ref) }}"
+                class="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold bg-primary-600 text-white hover:bg-primary-700 transition-colors duration-150"
+            >
+                <i data-lucide="file-down" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                <span>Export Laporan PDF</span>
+            </a>
+            {% else %}
+            {{ ui.button('Export Laporan PDF', type='button', variant='primary', icon='file-down', disabled=True, attrs='title="Tidak ada data untuk diekspor"') }}
+            <span class="text-xs text-text-secondary">Tidak ada data untuk diekspor</span>
+            {% endif %}
+        </div>
+    </div>
+
+    {# Filter Bar #}
+    <section aria-label="Filter Periode Laporan" class="bg-surface border border-border rounded-lg p-4 shadow-sm">
+        <form id="form-filter-laporan" method="get" action="{{ url_for('laporan_page') }}" class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
+            <div>
+                <label for="filter-periode" class="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-1.5">
+                    Tipe Periode
+                </label>
+                <select
+                    id="filter-periode"
+                    name="periode"
+                    class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600"
+                >
+                    <option value="harian" {{ 'selected' if laporan.periode == 'harian' else '' }}>Harian</option>
+                    <option value="bulanan" {{ 'selected' if laporan.periode == 'bulanan' else '' }}>Bulanan</option>
+                    <option value="tahunan" {{ 'selected' if laporan.periode == 'tahunan' else '' }}>Tahunan</option>
+                </select>
+            </div>
+
+            <div id="wrap-tanggal" class="{{ 'hidden' if laporan.periode != 'harian' else '' }}">
+                <label for="filter-tanggal" class="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-1.5">
+                    Tanggal
+                </label>
+                <input
+                    id="filter-tanggal"
+                    type="date"
+                    name="tanggal_ref"
+                    value="{{ laporan.tanggal_ref }}"
+                    class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600"
+                >
+            </div>
+
+            <div id="wrap-bulan" class="{{ 'hidden' if laporan.periode != 'bulanan' else '' }}">
+                <label for="filter-bulan" class="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-1.5">
+                    Bulan
+                </label>
+                <input
+                    id="filter-bulan"
+                    type="month"
+                    name="bulan_ref"
+                    value="{{ laporan.bulan_ref }}"
+                    class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600"
+                >
+            </div>
+
+            <div id="wrap-tahun" class="{{ 'hidden' if laporan.periode != 'tahunan' else '' }}">
+                <label for="filter-tahun" class="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-1.5">
+                    Tahun
+                </label>
+                <input
+                    id="filter-tahun"
+                    type="number"
+                    name="tahun_ref"
+                    min="2000"
+                    max="2100"
+                    value="{{ laporan.tahun_ref }}"
+                    class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600"
+                >
+            </div>
+
+            <div>
+                {{ ui.button('Terapkan Filter', type='submit', variant='secondary', icon='filter', extra_classes='w-full sm:w-auto', attrs='id="btn-terapkan-filter"') }}
+            </div>
+        </form>
+    </section>
+
+    {# Skeleton Loading State saat ganti filter #}
+    <div id="laporan-skeleton" class="hidden space-y-4" aria-hidden="true">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="h-24 rounded-lg bg-neutral-200 animate-pulse"></div>
+            <div class="h-24 rounded-lg bg-neutral-200 animate-pulse"></div>
+            <div class="h-24 rounded-lg bg-neutral-200 animate-pulse"></div>
+            <div class="h-24 rounded-lg bg-neutral-200 animate-pulse"></div>
+        </div>
+        <div class="h-44 rounded-lg bg-neutral-200 animate-pulse"></div>
+    </div>
+
+    <div id="laporan-content" class="space-y-6">
+    {# 4 KPI Ringkasan #}
+    <section aria-label="Ringkasan KPI Penjualan" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-surface border border-border rounded-lg p-4 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wider text-text-secondary">Total Transaksi</p>
+            <p class="mt-2 text-2xl font-bold tabular-nums text-text-primary">{{ ringkasan.total_transaksi }}</p>
+        </div>
+        <div class="bg-surface border border-border rounded-lg p-4 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wider text-text-secondary">Omzet Penjualan</p>
+            <p class="mt-2 text-2xl font-bold tabular-nums text-text-primary">Rp {{ "{:,}".format(ringkasan.omzet) }}</p>
+        </div>
+        <div class="bg-surface border border-border rounded-lg p-4 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wider text-text-secondary">Total HPP</p>
+            <p class="mt-2 text-2xl font-bold tabular-nums text-text-primary">Rp {{ "{:,}".format(ringkasan.hpp) }}</p>
+        </div>
+        <div class="bg-surface border border-border rounded-lg p-4 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wider text-text-secondary">Laba Kotor</p>
+            <p class="mt-2 text-2xl font-bold tabular-nums text-primary-600">Rp {{ "{:,}".format(ringkasan.laba_kotor) }}</p>
+        </div>
+    </section>
+
+    <div class="flex flex-wrap items-center gap-6 px-4 py-3 bg-surface border border-border rounded-lg text-sm">
+        <div>
+            <span class="text-text-secondary">Total Diskon:</span>
+            <span class="font-semibold tabular-nums text-text-primary">Rp {{ "{:,}".format(ringkasan.total_diskon | default(0)) }}</span>
+        </div>
+        <div>
+            <span class="text-text-secondary">Total PPN:</span>
+            <span class="font-semibold tabular-nums text-text-primary">Rp {{ "{:,}".format(ringkasan.total_ppn | default(0)) }}</span>
+        </div>
+    </div>
+
+    {% if not ada_data %}
+    {{ ui.empty_state(
+        'Belum Ada Transaksi Penjualan',
+        'Tidak ada transaksi penjualan pada periode yang dipilih.',
+        icon='file-bar-chart'
+    ) }}
+    {% else %}
+    {# Breakdown Metode Bayar #}
+    <section aria-label="Breakdown Metode Bayar" class="bg-surface border border-border rounded-lg shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-border flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-text-primary">Breakdown Metode Bayar</h3>
+            {{ ui.badge(laporan.breakdown_metode|length ~ ' metode', variant='primary') }}
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+                <thead class="bg-neutral-50 border-b border-border text-xs uppercase tracking-wider text-text-secondary">
+                    <tr>
+                        <th class="px-4 py-3 font-semibold">Metode Bayar</th>
+                        <th class="px-4 py-3 font-semibold text-right">Jumlah Transaksi</th>
+                        <th class="px-4 py-3 font-semibold text-right">Total Nominal</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-border">
+                    {% for m in laporan.breakdown_metode %}
+                    <tr class="hover:bg-neutral-50 transition-colors duration-150">
+                        <td class="px-4 py-3 font-medium text-text-primary">{{ m.metode_bayar }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums text-text-primary">{{ m.jumlah_transaksi }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums font-semibold text-text-primary">Rp {{ "{:,}".format(m.total_nominal) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    {# Tabel Rincian Transaksi #}
+    <section aria-label="Rincian Transaksi Penjualan" class="bg-surface border border-border rounded-lg shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-border flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-text-primary">Rincian Transaksi Penjualan</h3>
+            <span class="text-xs text-text-secondary">{{ laporan.transaksi|length }} transaksi</span>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+                <thead class="bg-neutral-50 border-b border-border text-xs uppercase tracking-wider text-text-secondary">
+                    <tr>
+                        <th class="px-4 py-3 font-semibold">No Faktur</th>
+                        <th class="px-4 py-3 font-semibold">Tanggal</th>
+                        <th class="px-4 py-3 font-semibold">Pelanggan</th>
+                        <th class="px-4 py-3 font-semibold">Kasir</th>
+                        <th class="px-4 py-3 font-semibold">Metode</th>
+                        <th class="px-4 py-3 font-semibold text-right">Omzet</th>
+                        <th class="px-4 py-3 font-semibold text-right">HPP</th>
+                        <th class="px-4 py-3 font-semibold text-right">Laba Kotor</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-border">
+                    {% for t in laporan.transaksi %}
+                    <tr class="hover:bg-neutral-50 transition-colors duration-150">
+                        <td class="px-4 py-3 font-semibold">
+                            <a href="{{ url_for('transaksi_detail', jenis='penjualan', id_transaksi=t.id) }}" class="text-primary-600 hover:underline">
+                                {{ t.no_faktur }}
+                            </a>
+                        </td>
+                        <td class="px-4 py-3 text-text-secondary whitespace-nowrap">{{ t.tanggal }}</td>
+                        <td class="px-4 py-3 text-text-primary">{{ t.nama_pelanggan }}</td>
+                        <td class="px-4 py-3 text-text-secondary">{{ t.nama_kasir }}</td>
+                        <td class="px-4 py-3">{{ ui.badge(t.metode_bayar, variant='neutral') }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums text-text-primary">Rp {{ "{:,}".format(t.grand_total) }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums text-text-secondary">Rp {{ "{:,}".format(t.hpp) }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums font-semibold text-primary-600">Rp {{ "{:,}".format(t.laba_kotor) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
+    </div>
+</div>
+
+{# Toast notifikasi unduhan PDF #}
+<div
+    id="laporan-toast"
+    role="status"
+    aria-live="polite"
+    class="hidden fixed bottom-5 right-5 z-50 px-4 py-3 rounded-lg bg-primary-600 text-white text-sm font-medium shadow-lg"
+>
+    Menyiapkan file PDF laporan...
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+    const sel = document.getElementById('filter-periode');
+    const wrapTanggal = document.getElementById('wrap-tanggal');
+    const wrapBulan = document.getElementById('wrap-bulan');
+    const wrapTahun = document.getElementById('wrap-tahun');
+    const formFilter = document.getElementById('form-filter-laporan');
+    const skeleton = document.getElementById('laporan-skeleton');
+    const content = document.getElementById('laporan-content');
+    const btnFilter = document.getElementById('btn-terapkan-filter');
+    const btnPdf = document.getElementById('btn-export-pdf');
+    const toast = document.getElementById('laporan-toast');
+
+    if (sel) {
+        sel.addEventListener('change', function () {
+            const val = sel.value;
+            wrapTanggal.classList.toggle('hidden', val !== 'harian');
+            wrapBulan.classList.toggle('hidden', val !== 'bulanan');
+            wrapTahun.classList.toggle('hidden', val !== 'tahunan');
+        });
+    }
+
+    if (formFilter && skeleton && content) {
+        formFilter.addEventListener('submit', function () {
+            content.classList.add('hidden');
+            skeleton.classList.remove('hidden');
+            if (btnFilter) btnFilter.disabled = true;
+        });
+    }
+
+    if (btnPdf && toast) {
+        btnPdf.addEventListener('click', function () {
+            toast.classList.remove('hidden');
+            setTimeout(function () {
+                toast.classList.add('hidden');
+            }, 4000);
+        });
+    }
+})();
+</script>
+{% endblock %}
