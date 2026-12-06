@@ -3,7 +3,7 @@ from functools import wraps
 import os
 import secrets
 from urllib.parse import urlparse
-from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
+from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
 from dotenv import load_dotenv
 from pymysql.err import IntegrityError
 from database import Database
@@ -99,6 +99,7 @@ def buat_barang(form):
         int(form['harga_beli']),
         int(form['harga_jual']),
         int(form['stok']),
+        int(form.get('stok_min', 5)),
     )
 
 
@@ -205,6 +206,26 @@ def index():
     return render_template('index.html', **laporan_repo.dashboard())
 
 
+@app.get('/api/barang')
+@login_required
+def api_barang():
+    q = request.args.get('q', '').strip()
+    daftar = [
+        {
+            'id': item['id'],
+            'kode_barang': item['kode_barang'],
+            'nama': item['nama'],
+            'merk': item.get('merk', ''),
+            'harga_beli': item['harga_beli'],
+            'harga_jual': item['harga_jual'],
+            'stok': item['stok'],
+            'stok_min': item.get('stok_min', 5),
+        }
+        for item in (barang_repo.semua(q) if q else barang_repo.semua())
+    ]
+    return jsonify(daftar)
+
+
 @app.route('/masterbarang', methods=['GET', 'POST'])
 @login_required
 def masterbarang():
@@ -217,7 +238,9 @@ def masterbarang():
         except (ValueError, IntegrityError, KeyError) as error:
             flash(f'Gagal menambah barang: {error}', 'danger')
         return redirect(url_for('masterbarang'))
-    return render_template('barang.html', barang=barang_repo.semua())
+    q = request.args.get('q', '').strip()
+    data_barang = barang_repo.semua(q) if q else barang_repo.semua()
+    return render_template('barang.html', barang=data_barang, q=q)
 
 
 @app.post('/masterbarang/<int:id_barang>/ubah')
@@ -259,7 +282,9 @@ def halaman_kontak(jenis):
         except (ValueError, IntegrityError, KeyError) as error:
             flash(f'Gagal menambah {jenis}: {error}', 'danger')
         return redirect(url_for(f'master{jenis}'))
-    return render_template('kontak.html', data=repo.semua(), label=jenis)
+    q = request.args.get('q', '').strip()
+    data_kontak = repo.semua(q) if q else repo.semua()
+    return render_template('kontak.html', data=data_kontak, label=jenis, q=q)
 
 
 @app.route('/masterpelanggan', methods=['GET', 'POST'])

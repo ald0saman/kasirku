@@ -54,7 +54,7 @@
 {% endmacro %}
 
 
-{% macro modal(modal_id, title) %}
+{% macro modal(modal_id, title, padded=True) %}
 <div
     id="{{ modal_id }}"
     role="dialog"
@@ -75,7 +75,7 @@
                 <i data-lucide="x" class="w-5 h-5" aria-hidden="true"></i>
             </button>
         </div>
-        <div class="p-5">
+        <div{% if padded %} class="p-5"{% endif %}>
             {{ caller() }}
         </div>
     </div>

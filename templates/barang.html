@@ -1,141 +1,241 @@
 {% extends 'base.html' %}
+{% import 'components.html' as ui %}
 
-{% block title %}Master Barang - Kasir OOP Toko{% endblock %}
+{% block title %}Master Barang — Kasir OOP Toko{% endblock %}
 
 {% block content %}
-<h2 class="mb-4">Master Barang</h2>
+{% set is_admin = current_user and current_user.role == 'admin' %}
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="text-xl font-bold text-text-primary">Master Barang</h1>
+            <p class="text-sm text-text-secondary mt-0.5">Kelola daftar produk, harga pokok/jual, dan batas stok minimum.</p>
+        </div>
+        {% if is_admin %}
+        <button
+            type="button"
+            data-modal-open="modal-tambah-barang"
+            class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-md text-sm font-semibold bg-primary-600 text-white hover:bg-primary-700 transition-colors duration-150"
+        >
+            <i data-lucide="plus" class="w-4 h-4" aria-hidden="true"></i>
+            <span>Tambah Barang</span>
+        </button>
+        {% endif %}
+    </div>
 
-<div class="card mb-4">
-    <div class="card-header bg-white">
-        <h5 class="mb-0">Tambah Barang Baru</h5>
-    </div>
-    <div class="card-body">
-        <form action="{{ url_for('masterbarang') }}" method="post" class="row g-3">
-            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-            <div class="col-md-2">
-                <label class="form-label">Kode Barang</label>
-                <input type="text" name="kode_barang" class="form-control" maxlength="15" required placeholder="BRG001">
-            </div>
-            <div class="col-md-3">
-                <label class="form-label">Nama Barang</label>
-                <input type="text" name="nama" class="form-control" maxlength="100" required>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label">Merk</label>
-                <input type="text" name="merk" class="form-control" maxlength="100" value="">
-            </div>
-            <div class="col-md-2">
-                <label class="form-label">Harga Beli</label>
-                <input type="number" name="harga_beli" class="form-control" min="0" required>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label">Harga Jual</label>
-                <input type="number" name="harga_jual" class="form-control" min="0" required>
-            </div>
-            <div class="col-md-1">
-                <label class="form-label">Stok</label>
-                <input type="number" name="stok" class="form-control" min="0" value="0" required>
-            </div>
-            <div class="col-12">
-                <button type="submit" class="btn btn-primary">Simpan Barang</button>
-            </div>
-        </form>
-    </div>
-</div>
+    {# Search Bar #}
+    <form method="get" action="{{ url_for('masterbarang') }}" class="flex flex-col sm:flex-row gap-2">
+        <div class="relative flex-1">
+            <label for="cari-barang" class="sr-only">Cari barang berdasarkan kode, nama, atau merk</label>
+            <i data-lucide="search" class="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true"></i>
+            <input
+                id="cari-barang"
+                type="search"
+                name="q"
+                value="{{ q or '' }}"
+                placeholder="Cari kode, nama, atau merk barang..."
+                class="w-full min-h-[40px] pl-9 pr-3 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary focus:border-primary-600 focus:outline-none"
+            >
+        </div>
+        <div class="flex gap-2">
+            {{ ui.button('Cari', type='submit', variant='secondary', size='md', icon='search') }}
+            {% if q %}
+            <a href="{{ url_for('masterbarang') }}" class="inline-flex items-center justify-center min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold text-text-secondary bg-surface border border-neutral-300 hover:bg-neutral-100">Reset</a>
+            {% endif %}
+        </div>
+    </form>
 
-<div class="card">
-    <div class="card-header bg-white">
-        <h5 class="mb-0">Daftar Barang</h5>
-    </div>
-    <div class="card-body p-0">
-        <div class="table-responsive">
-            <table class="table table-striped table-hover mb-0 align-middle">
-                <thead class="table-light">
+    {# Tabel Barang #}
+    {% if barang %}
+    <div class="bg-surface border border-border rounded-lg shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+                <thead class="bg-neutral-50 border-b border-border text-xs font-semibold uppercase text-text-secondary">
                     <tr>
-                        <th>ID</th>
-                        <th>Kode</th>
-                        <th>Nama</th>
-                        <th>Merk</th>
-                        <th class="text-end">Harga Beli</th>
-                        <th class="text-end">Harga Jual</th>
-                        <th class="text-end">Stok</th>
-                        <th class="text-center">Aksi</th>
+                        <th class="px-4 py-3">Kode</th>
+                        <th class="px-4 py-3">Nama Barang</th>
+                        <th class="px-4 py-3 hidden md:table-cell">Merk</th>
+                        <th class="px-4 py-3 text-right">Harga Beli</th>
+                        <th class="px-4 py-3 text-right">Harga Jual</th>
+                        <th class="px-4 py-3 text-right">Stok</th>
+                        <th class="px-4 py-3 text-right hidden sm:table-cell">Min</th>
+                        <th class="px-4 py-3">Status</th>
+                        {% if is_admin %}
+                        <th class="px-4 py-3 text-right">Aksi</th>
+                        {% endif %}
                     </tr>
                 </thead>
-                <tbody>
+                <tbody class="divide-y divide-border">
                     {% for item in barang %}
-                    <tr>
-                        <td>{{ item.id }}</td>
-                        <td><code>{{ item.kode_barang }}</code></td>
-                        <td>{{ item.nama }}</td>
-                        <td>{{ item.merk }}</td>
-                        <td class="text-end">Rp {{ "{:,}".format(item.harga_beli) }}</td>
-                        <td class="text-end">Rp {{ "{:,}".format(item.harga_jual) }}</td>
-                        <td class="text-end">{{ item.stok }}</td>
-                        <td class="text-center">
-                            <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#editBarang{{ item.id }}">Ubah</button>
-                            <form action="{{ url_for('hapus_barang', id_barang=item.id) }}" method="post" class="d-inline" onsubmit="return confirm('Hapus barang ini?');">
-                                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
-                            </form>
+                    {% set stok_min = item.stok_min if item.stok_min is defined else 5 %}
+                    <tr class="hover:bg-neutral-50 transition-colors duration-150">
+                        <td class="px-4 py-3 font-mono text-xs font-semibold text-text-primary">{{ item.kode_barang }}</td>
+                        <td class="px-4 py-3 font-medium text-text-primary">{{ item.nama }}</td>
+                        <td class="px-4 py-3 text-text-secondary hidden md:table-cell">{{ item.merk or '-' }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums text-text-secondary">Rp {{ "{:,}".format(item.harga_beli) }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums font-medium text-text-primary">Rp {{ "{:,}".format(item.harga_jual) }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums font-semibold text-text-primary">{{ item.stok }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums text-text-secondary hidden sm:table-cell">{{ stok_min }}</td>
+                        <td class="px-4 py-3">
+                            {% if item.stok <= 0 %}
+                                {{ ui.badge('Stok Habis', 'danger') }}
+                            {% elif item.stok <= stok_min %}
+                                {{ ui.badge('Stok Menipis', 'warning') }}
+                            {% else %}
+                                {{ ui.badge('Aman', 'success') }}
+                            {% endif %}
                         </td>
-                    </tr>
-                    {% else %}
-                    <tr>
-                        <td colspan="8" class="text-center text-muted py-4">Belum ada data barang.</td>
+                        {% if is_admin %}
+                        <td class="px-4 py-3 text-right">
+                            <div class="inline-flex items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    data-modal-open="modal-edit-barang-{{ item.id }}"
+                                    class="inline-flex items-center justify-center min-h-[32px] px-3 py-1.5 rounded-md text-xs font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100"
+                                >
+                                    Ubah
+                                </button>
+                                <button
+                                    type="button"
+                                    data-modal-open="modal-hapus-barang-{{ item.id }}"
+                                    class="inline-flex items-center justify-center min-h-[32px] px-3 py-1.5 rounded-md text-xs font-semibold bg-error text-white hover:opacity-90"
+                                >
+                                    Hapus
+                                </button>
+                            </div>
+                        </td>
+                        {% endif %}
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
     </div>
+    {% else %}
+        {% if q %}
+            {{ ui.empty_state('Barang tidak ditemukan', 'Tidak ada barang yang cocok dengan pencarian "' ~ q ~ '". Coba kata kunci lain atau reset pencarian.', icon='search-x', cta_label='Reset Pencarian', cta_href=url_for('masterbarang')) }}
+        {% else %}
+            {{ ui.empty_state('Belum ada barang terdaftar', 'Belum ada barang terdaftar. Klik + Tambah Barang untuk mulai mengisi stok.', icon='package-open') }}
+        {% endif %}
+    {% endif %}
 </div>
 
-{% for item in barang %}
-<div class="modal fade" id="editBarang{{ item.id }}" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <form action="{{ url_for('ubah_barang', id_barang=item.id) }}" method="post">
-                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                <div class="modal-header">
-                    <h5 class="modal-title">Ubah Barang #{{ item.id }}</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+{% if is_admin %}
+    {# Modal Tambah Barang #}
+    {% call ui.modal('modal-tambah-barang', 'Tambah Barang Baru', padded=False) %}
+        <form action="{{ url_for('masterbarang') }}" method="post">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <div class="p-5 space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="add-kode" class="block text-sm font-medium text-text-primary mb-1">Kode Barang</label>
+                    <input id="add-kode" type="text" name="kode_barang" maxlength="15" required class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
                 </div>
-                <div class="modal-body">
-                    <div class="mb-2">
-                        <label class="form-label">Kode Barang</label>
-                        <input type="text" name="kode_barang" class="form-control" maxlength="15" value="{{ item.kode_barang }}" required>
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label">Nama Barang</label>
-                        <input type="text" name="nama" class="form-control" maxlength="100" value="{{ item.nama }}" required>
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label">Merk</label>
-                        <input type="text" name="merk" class="form-control" maxlength="100" value="{{ item.merk }}">
-                    </div>
-                    <div class="row g-2">
-                        <div class="col-4">
-                            <label class="form-label">Harga Beli</label>
-                            <input type="number" name="harga_beli" class="form-control" min="0" value="{{ item.harga_beli }}" required>
-                        </div>
-                        <div class="col-4">
-                            <label class="form-label">Harga Jual</label>
-                            <input type="number" name="harga_jual" class="form-control" min="0" value="{{ item.harga_jual }}" required>
-                        </div>
-                        <div class="col-4">
-                            <label class="form-label">Stok</label>
-                            <input type="number" name="stok" class="form-control" min="0" value="{{ item.stok }}" required>
-                        </div>
-                    </div>
+                <div>
+                    <label for="add-merk" class="block text-sm font-medium text-text-primary mb-1">Merk</label>
+                    <input id="add-merk" type="text" name="merk" maxlength="100" value="" class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+            </div>
+            <div>
+                <label for="add-nama" class="block text-sm font-medium text-text-primary mb-1">Nama Barang</label>
+                <input id="add-nama" type="text" name="nama" maxlength="100" required class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                    <label for="add-beli" class="block text-sm font-medium text-text-primary mb-1">Harga Beli</label>
+                    <input id="add-beli" type="number" name="harga_beli" min="0" required class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm tabular-nums focus:border-primary-600 focus:outline-none">
                 </div>
-            </form>
-        </div>
-    </div>
-</div>
-{% endfor %}
+                <div>
+                    <label for="add-jual" class="block text-sm font-medium text-text-primary mb-1">Harga Jual</label>
+                    <input id="add-jual" type="number" name="harga_jual" min="0" required class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm tabular-nums focus:border-primary-600 focus:outline-none">
+                </div>
+                <div>
+                    <label for="add-stok" class="block text-sm font-medium text-text-primary mb-1">Stok</label>
+                    <input id="add-stok" type="number" name="stok" min="0" value="0" required class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm tabular-nums focus:border-primary-600 focus:outline-none">
+                </div>
+                <div>
+                    <label for="add-stok-min" class="block text-sm font-medium text-text-primary mb-1">Stok Min</label>
+                    <input id="add-stok-min" type="number" name="stok_min" min="0" value="5" required class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm tabular-nums focus:border-primary-600 focus:outline-none">
+                </div>
+            </div>
+            </div>
+            <div class="px-5 py-4 border-t border-border flex justify-end gap-2">
+                <button type="button" data-modal-close="modal-tambah-barang" class="min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">Batal</button>
+                <button type="submit" class="min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold bg-primary-600 text-white hover:bg-primary-700">Simpan Barang</button>
+            </div>
+        </form>
+    {% endcall %}
+
+    {# Modal Ubah & Hapus per Barang #}
+    {% for item in barang %}
+    {% set stok_min = item.stok_min if item.stok_min is defined else 5 %}
+    {% call ui.modal('modal-edit-barang-' ~ item.id, 'Ubah Barang: ' ~ item.nama, padded=False) %}
+        <form action="{{ url_for('ubah_barang', id_barang=item.id) }}" method="post">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <div class="p-5 space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="edit-kode-{{ item.id }}" class="block text-sm font-medium text-text-primary mb-1">Kode Barang</label>
+                    <input id="edit-kode-{{ item.id }}" type="text" name="kode_barang" maxlength="15" value="{{ item.kode_barang }}" required class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
+                </div>
+                <div>
+                    <label for="edit-merk-{{ item.id }}" class="block text-sm font-medium text-text-primary mb-1">Merk</label>
+                    <input id="edit-merk-{{ item.id }}" type="text" name="merk" maxlength="100" value="{{ item.merk }}" class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
+                </div>
+            </div>
+            <div>
+                <label for="edit-nama-{{ item.id }}" class="block text-sm font-medium text-text-primary mb-1">Nama Barang</label>
+                <input id="edit-nama-{{ item.id }}" type="text" name="nama" maxlength="100" value="{{ item.nama }}" required class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                    <label for="edit-beli-{{ item.id }}" class="block text-sm font-medium text-text-primary mb-1">Harga Beli</label>
+                    <input id="edit-beli-{{ item.id }}" type="number" name="harga_beli" min="0" value="{{ item.harga_beli }}" required class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm tabular-nums focus:border-primary-600 focus:outline-none">
+                </div>
+                <div>
+                    <label for="edit-jual-{{ item.id }}" class="block text-sm font-medium text-text-primary mb-1">Harga Jual</label>
+                    <input id="edit-jual-{{ item.id }}" type="number" name="harga_jual" min="0" value="{{ item.harga_jual }}" required class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm tabular-nums focus:border-primary-600 focus:outline-none">
+                </div>
+                <div>
+                    <label for="edit-stok-{{ item.id }}" class="block text-sm font-medium text-text-primary mb-1">Stok</label>
+                    <input id="edit-stok-{{ item.id }}" type="number" name="stok" min="0" value="{{ item.stok }}" required class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm tabular-nums focus:border-primary-600 focus:outline-none">
+                </div>
+                <div>
+                    <label for="edit-stok-min-{{ item.id }}" class="block text-sm font-medium text-text-primary mb-1">Stok Min</label>
+                    <input id="edit-stok-min-{{ item.id }}" type="number" name="stok_min" min="0" value="{{ stok_min }}" required class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm tabular-nums focus:border-primary-600 focus:outline-none">
+                </div>
+            </div>
+            </div>
+            <div class="px-5 py-4 border-t border-border flex justify-end gap-2">
+                <button type="button" data-modal-close="modal-edit-barang-{{ item.id }}" class="min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">Batal</button>
+                <button type="submit" class="min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold bg-primary-600 text-white hover:bg-primary-700">Simpan Perubahan</button>
+            </div>
+        </form>
+    {% endcall %}
+
+    {% call ui.modal('modal-hapus-barang-' ~ item.id, 'Konfirmasi Hapus Barang', padded=False) %}
+        <p class="p-5 text-sm text-text-secondary">
+            Yakin ingin menghapus barang <strong class="text-text-primary">{{ item.nama }}</strong> ({{ item.kode_barang }})? Tindakan ini tidak dapat dibatalkan.
+        </p>
+        <form action="{{ url_for('hapus_barang', id_barang=item.id) }}" method="post" class="px-5 py-4 border-t border-border flex justify-end gap-2">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <button type="button" data-modal-close="modal-hapus-barang-{{ item.id }}" class="min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">Batal</button>
+            <button type="submit" class="min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold bg-error text-white hover:opacity-90">Ya, Hapus</button>
+        </form>
+    {% endcall %}
+    {% endfor %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    (function () {
+        document.querySelectorAll('[data-modal-open]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var target = document.getElementById(btn.getAttribute('data-modal-open'));
+                if (target) target.classList.remove('hidden');
+            });
+        });
+    })();
+</script>
 {% endblock %}

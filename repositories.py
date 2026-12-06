@@ -7,11 +7,34 @@ class BarangRepository:
     def __init__(self, db: Database):
         self.db = db
 
-    def semua(self):
+    def semua(self, query: str = ''):
         conn = self.db.connect()
         try:
             with conn.cursor() as cur:
-                cur.execute('SELECT * FROM masterbarang ORDER BY id DESC')
+                q = query.strip()
+                if q:
+                    pola = f'%{q}%'
+                    cur.execute(
+                        """SELECT * FROM masterbarang
+                           WHERE kode_barang LIKE %s OR nama LIKE %s OR merk LIKE %s
+                           ORDER BY id DESC""",
+                        (pola, pola, pola),
+                    )
+                else:
+                    cur.execute('SELECT * FROM masterbarang ORDER BY id DESC')
+                return cur.fetchall()
+        finally:
+            conn.close()
+
+    def stok_menipis(self):
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """SELECT * FROM masterbarang
+                       WHERE stok <= stok_min
+                       ORDER BY stok ASC, id ASC"""
+                )
                 return cur.fetchall()
         finally:
             conn.close()
@@ -31,8 +54,8 @@ class BarangRepository:
             with conn.cursor() as cur:
                 cur.execute(
                     """INSERT INTO masterbarang
-                       (kode_barang, nama, merk, harga_beli, harga_jual, stok)
-                       VALUES (%s, %s, %s, %s, %s, %s)""",
+                       (kode_barang, nama, merk, harga_beli, harga_jual, stok, stok_min)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s)""",
                     (
                         barang.kode_barang,
                         barang.nama,
@@ -40,6 +63,7 @@ class BarangRepository:
                         barang.harga_beli,
                         barang.harga_jual,
                         barang.stok,
+                        barang.stok_min,
                     ),
                 )
                 id_baru = cur.lastrowid
@@ -58,7 +82,7 @@ class BarangRepository:
                 cur.execute(
                     """UPDATE masterbarang
                        SET kode_barang=%s, nama=%s, merk=%s,
-                           harga_beli=%s, harga_jual=%s, stok=%s
+                           harga_beli=%s, harga_jual=%s, stok=%s, stok_min=%s
                        WHERE id=%s""",
                     (
                         barang.kode_barang,
@@ -67,11 +91,14 @@ class BarangRepository:
                         barang.harga_beli,
                         barang.harga_jual,
                         barang.stok,
+                        barang.stok_min,
                         id_barang,
                     ),
                 )
                 if cur.rowcount == 0:
-                    raise ValueError('Barang tidak ditemukan')
+                    cur.execute('SELECT id FROM masterbarang WHERE id=%s', (id_barang,))
+                    if cur.fetchone() is None:
+                        raise ValueError('Barang tidak ditemukan')
             conn.commit()
         except Exception:
             conn.rollback()
@@ -104,11 +131,19 @@ class KontakRepository:
         if self.NAMA_TABEL not in ('masterpelanggan', 'mastersupplier'):
             raise ValueError('Repository kontak tidak valid')
 
-    def semua(self):
+    def semua(self, query: str = ''):
         conn = self.db.connect()
         try:
             with conn.cursor() as cur:
-                cur.execute(f'SELECT * FROM {self.NAMA_TABEL} ORDER BY id DESC')
+                q = query.strip()
+                if q:
+                    pola = f'%{q}%'
+                    cur.execute(
+                        f'SELECT * FROM {self.NAMA_TABEL} WHERE nama LIKE %s OR telepon LIKE %s ORDER BY id DESC',
+                        (pola, pola),
+                    )
+                else:
+                    cur.execute(f'SELECT * FROM {self.NAMA_TABEL} ORDER BY id DESC')
                 return cur.fetchall()
         finally:
             conn.close()

@@ -167,11 +167,11 @@
                             aria-live="{{ 'assertive' if is_error else 'polite' }}"
                             data-toast
                             data-autohide="{{ 'false' if is_error else 'true' }}"
-                            class="pointer-events-auto flex items-start gap-3 p-3.5 rounded-lg bg-surface border shadow-md {{ 'border-error/40 text-error' if is_error else ('border-warning/40 text-warning' if is_warning else 'border-success/40 text-success') }}"
+                            class="pointer-events-auto flex items-center gap-3 p-3.5 rounded-lg bg-surface border shadow-md {{ 'border-error/40 text-error' if is_error else ('border-warning/40 text-warning' if is_warning else 'border-success/40 text-success') }}"
                         >
                             <i
                                 data-lucide="{{ 'alert-circle' if is_error else ('alert-triangle' if is_warning else 'check-circle-2') }}"
-                                class="w-5 h-5 shrink-0 mt-0.5"
+                                class="w-5 h-5 shrink-0"
                                 aria-hidden="true"
                             ></i>
                             <p class="flex-1 text-sm font-medium text-text-primary">{{ message }}</p>
