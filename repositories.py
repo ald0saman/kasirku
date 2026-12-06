@@ -1,6 +1,8 @@
 """Semua akses baca/tulis master data disimpan dalam repository, bukan route Flask."""
+from datetime import date, datetime
+from decimal import Decimal
 from database import Database
-from models import Barang, Pelanggan, Supplier, User
+from models import Barang, Pelanggan, PengaturanToko, Supplier, User
 
 
 class BarangRepository:
@@ -550,5 +552,226 @@ class UserRepository:
         except Exception:
             conn.rollback()
             raise
+        finally:
+            conn.close()
+
+
+class ShiftRepository:
+    """Repository untuk pembacaan status dan riwayat shift kasir."""
+
+    def __init__(self, db: Database):
+        self.db = db
+
+    def shift_aktif(self, user_id: int) -> dict | None:
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """SELECT s.*, u.nama_lengkap
+                       FROM shift_kasir s
+                       JOIN users u ON u.id = s.user_id
+                       WHERE s.user_id=%s AND s.status='aktif'
+                       ORDER BY s.id DESC LIMIT 1""",
+                    (user_id,),
+                )
+                return cur.fetchone()
+        finally:
+            conn.close()
+
+    def riwayat(self, user_id: int | None = None, limit: int = 50) -> list:
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                if user_id is not None:
+                    cur.execute(
+                        """SELECT s.*, u.nama_lengkap, u.username
+                           FROM shift_kasir s
+                           JOIN users u ON u.id = s.user_id
+                           WHERE s.user_id=%s
+                           ORDER BY s.id DESC LIMIT %s""",
+                        (user_id, limit),
+                    )
+                else:
+                    cur.execute(
+                        """SELECT s.*, u.nama_lengkap, u.username
+                           FROM shift_kasir s
+                           JOIN users u ON u.id = s.user_id
+                           ORDER BY s.id DESC LIMIT %s""",
+                        (limit,),
+                    )
+                return cur.fetchall()
+        finally:
+            conn.close()
+
+
+class AuditLogRepository:
+    """Repository untuk pencatatan dan pembacaan audit_logs."""
+
+    def __init__(self, db: Database):
+        self.db = db
+
+    def catat(
+        self,
+        user_id: int | None,
+        aksi: str,
+        tabel: str,
+        record_id: int | None,
+        detail: str,
+    ) -> None:
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """INSERT INTO audit_logs (user_id, aksi, tabel, record_id, detail)
+                       VALUES (%s, %s, %s, %s, %s)""",
+                    (user_id, aksi, tabel, record_id, detail),
+                )
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    def daftar(self, limit: int = 100) -> list:
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """SELECT a.*, u.username, u.nama_lengkap
+                       FROM audit_logs a
+                       LEFT JOIN users u ON u.id = a.user_id
+                       ORDER BY a.id DESC LIMIT %s""",
+                    (limit,),
+                )
+                return cur.fetchall()
+        finally:
+            conn.close()
+
+
+class PengaturanRepository:
+    """Repository untuk profil toko, tarif PPN default, dan ekspor backup SQL."""
+
+    _TABEL_BACKUP = (
+        'users',
+        'pengaturan_toko',
+        'masterbarang',
+        'masterpelanggan',
+        'mastersupplier',
+        'shift_kasir',
+        'penjualan',
+        'penjualan_detail',
+        'pembelian',
+        'pembelian_detail',
+        'retur',
+        'audit_logs',
+    )
+
+    def __init__(self, db: Database):
+        self.db = db
+
+    def ambil(self) -> dict:
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    'SELECT id, nama_toko, alamat, telepon, ppn_default, footer_struk, updated_at '
+                    'FROM pengaturan_toko WHERE id=1'
+                )
+                row = cur.fetchone()
+                if row:
+                    return row
+                return {
+                    'id': 1,
+                    'nama_toko': 'Toko Kasir OOP',
+                    'alamat': '-',
+                    'telepon': '-',
+                    'ppn_default': 11.0,
+                    'footer_struk': 'Terima kasih telah berbelanja',
+                }
+        finally:
+            conn.close()
+
+    def simpan(self, pengaturan: PengaturanToko) -> None:
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """INSERT INTO pengaturan_toko (id, nama_toko, alamat, telepon, ppn_default, footer_struk)
+                       VALUES (1, %s, %s, %s, %s, %s)
+                       ON DUPLICATE KEY UPDATE
+                           nama_toko=VALUES(nama_toko),
+                           alamat=VALUES(alamat),
+                           telepon=VALUES(telepon),
+                           ppn_default=VALUES(ppn_default),
+                           footer_struk=VALUES(footer_struk)""",
+                    (
+                        pengaturan.nama_toko,
+                        pengaturan.alamat,
+                        pengaturan.telepon,
+                        pengaturan.ppn_default,
+                        pengaturan.footer_struk,
+                    ),
+                )
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    @staticmethod
+    def _format_sql_val(val) -> str:
+        if val is None:
+            return 'NULL'
+        if isinstance(val, bool):
+            return '1' if val else '0'
+        if isinstance(val, (int, float, Decimal)):
+            return str(val)
+        if isinstance(val, (datetime, date)):
+            return f"'{val.strftime('%Y-%m-%d %H:%M:%S') if isinstance(val, datetime) else val.isoformat()}'"
+        teks = (
+            str(val)
+            .replace('\\', '\\\\')
+            .replace("'", "\\'")
+            .replace('\n', '\\n')
+            .replace('\r', '\\r')
+            .replace('\x00', '')
+        )
+        return f"'{teks}'"
+
+    def ekspor_sql(self) -> str:
+        """Hasilkan dump SQL aman (pure Python, tanpa subprocess) untuk seluruh tabel aplikasi."""
+        conn = self.db.connect()
+        try:
+            baris_sql = [
+                f"-- Backup Database Kasir OOP ({datetime.now().strftime('%Y-%m-%d %H:%M:%S')})",
+                'SET FOREIGN_KEY_CHECKS=0;',
+                '',
+            ]
+            with conn.cursor() as cur:
+                for nama_tabel in self._TABEL_BACKUP:
+                    cur.execute(f'SHOW CREATE TABLE `{nama_tabel}`')
+                    create_row = cur.fetchone()
+                    create_stmt = ''
+                    if create_row:
+                        create_stmt = create_row.get('Create Table') or list(create_row.values())[1]
+                    baris_sql.append(f'DROP TABLE IF EXISTS `{nama_tabel}`;')
+                    if create_stmt:
+                        baris_sql.append(f'{create_stmt};')
+
+                    cur.execute(f'SELECT * FROM `{nama_tabel}`')
+                    rows = cur.fetchall()
+                    if rows:
+                        kolom = list(rows[0].keys())
+                        daftar_kolom = ', '.join(f'`{k}`' for k in kolom)
+                        for row in rows:
+                            nilai = ', '.join(self._format_sql_val(row[k]) for k in kolom)
+                            baris_sql.append(
+                                f'INSERT INTO `{nama_tabel}` ({daftar_kolom}) VALUES ({nilai});'
+                            )
+                    baris_sql.append('')
+            baris_sql.append('SET FOREIGN_KEY_CHECKS=1;')
+            return '\n'.join(baris_sql)
         finally:
             conn.close()

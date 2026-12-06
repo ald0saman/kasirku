@@ -2,7 +2,7 @@
 from datetime import datetime
 from werkzeug.security import check_password_hash, generate_password_hash
 from database import Database
-from models import ItemKeranjang, User
+from models import ItemKeranjang, ShiftKasir, User
 from repositories import UserRepository
 
 METODE_BAYAR = ('Tunai', 'QRIS', 'Transfer', 'Debit')
@@ -475,6 +475,115 @@ class TransaksiService:
                 'id': id_retur,
                 'nominal_retur': nominal_retur,
                 'stok_baru': stok_baru,
+            }
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+
+class ShiftService:
+    """Menangani alur buka dan tutup shift kasir serta pencatatan audit log atomik."""
+
+    def __init__(self, db: Database):
+        self.db = db
+
+    def buka_shift(self, user_id: int, modal_awal: int) -> dict:
+        """Buka shift kasir baru untuk user jika belum ada shift aktif."""
+        ShiftKasir(user_id=user_id, modal_awal=modal_awal, status='aktif')
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """SELECT id FROM shift_kasir
+                       WHERE user_id=%s AND status='aktif'
+                       LIMIT 1 FOR UPDATE""",
+                    (user_id,),
+                )
+                if cur.fetchone() is not None:
+                    raise ValueError('Anda masih memiliki shift kasir yang aktif')
+
+                cur.execute(
+                    """INSERT INTO shift_kasir (user_id, modal_awal, status)
+                       VALUES (%s, %s, 'aktif')""",
+                    (user_id, modal_awal),
+                )
+                shift_id = cur.lastrowid
+
+                cur.execute(
+                    """INSERT INTO audit_logs (user_id, aksi, tabel, record_id, detail)
+                       VALUES (%s, %s, %s, %s, %s)""",
+                    (
+                        user_id,
+                        'BUKA_SHIFT',
+                        'shift_kasir',
+                        shift_id,
+                        f'Buka shift dengan modal awal Rp {modal_awal:,}',
+                    ),
+                )
+            conn.commit()
+            return {'id': shift_id, 'modal_awal': modal_awal}
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    def tutup_shift(self, user_id: int, uang_fisik: int, catatan: str = '') -> dict:
+        """Tutup shift aktif, hitung selisih kas, dan catat ke audit_logs."""
+        if type(user_id) is not int or user_id <= 0:
+            raise ValueError('ID pengguna tidak valid')
+        if type(uang_fisik) is not int or uang_fisik < 0:
+            raise ValueError('Uang fisik harus bilangan bulat tidak negatif')
+        if type(catatan) is not str or len(catatan) > 255:
+            raise ValueError('Catatan shift harus berupa teks maksimal 255 karakter')
+
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """SELECT * FROM shift_kasir
+                       WHERE user_id=%s AND status='aktif'
+                       ORDER BY id DESC LIMIT 1 FOR UPDATE""",
+                    (user_id,),
+                )
+                shift = cur.fetchone()
+                if shift is None:
+                    raise ValueError('Tidak ada shift aktif untuk ditutup')
+
+                modal_awal = int(shift['modal_awal'])
+                penjualan_tunai = int(shift['total_penjualan_tunai'])
+                ekspektasi = modal_awal + penjualan_tunai
+                selisih = uang_fisik - ekspektasi
+
+                if selisih != 0 and not catatan.strip():
+                    raise ValueError('Catatan wajib diisi karena terdapat selisih kas')
+
+                cur.execute(
+                    """UPDATE shift_kasir
+                       SET uang_fisik=%s, selisih=%s, catatan=%s,
+                           status='tutup', waktu_tutup=NOW()
+                       WHERE id=%s""",
+                    (uang_fisik, selisih, catatan.strip(), shift['id']),
+                )
+                cur.execute(
+                    """INSERT INTO audit_logs (user_id, aksi, tabel, record_id, detail)
+                       VALUES (%s, %s, %s, %s, %s)""",
+                    (
+                        user_id,
+                        'TUTUP_SHIFT',
+                        'shift_kasir',
+                        shift['id'],
+                        f'Tutup shift (ekspektasi Rp {ekspektasi:,}, fisik Rp {uang_fisik:,}, selisih Rp {selisih:,})',
+                    ),
+                )
+            conn.commit()
+            return {
+                'id': shift['id'],
+                'ekspektasi': ekspektasi,
+                'uang_fisik': uang_fisik,
+                'selisih': selisih,
             }
         except Exception:
             conn.rollback()

@@ -69,6 +69,14 @@
                     <i data-lucide="package-plus" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
                     <span>Pembelian</span>
                 </a>
+
+                <a
+                    href="{{ url_for('shift_page') }}"
+                    class="flex items-center gap-3 px-3 min-h-[44px] rounded-md text-sm transition-colors duration-150 {{ 'bg-primary-50 text-primary-600 font-semibold' if endpoint == 'shift_page' else 'text-text-secondary hover:bg-neutral-100 hover:text-text-primary' }}"
+                >
+                    <i data-lucide="clock" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                    <span>Shift Kasir</span>
+                </a>
             </div>
 
             <div class="pt-3 border-t border-border space-y-1">
@@ -106,7 +114,14 @@
                     class="flex items-center gap-3 px-3 min-h-[44px] rounded-md text-sm transition-colors duration-150 {{ 'bg-primary-50 text-primary-600 font-semibold' if endpoint == 'users_page' else 'text-text-secondary hover:bg-neutral-100 hover:text-text-primary' }}"
                 >
                     <i data-lucide="shield-check" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
-                    <span>Pengguna</span>
+                    <span>Pengguna &amp; Log</span>
+                </a>
+                <a
+                    href="{{ url_for('pengaturan_page') }}"
+                    class="flex items-center gap-3 px-3 min-h-[44px] rounded-md text-sm transition-colors duration-150 {{ 'bg-primary-50 text-primary-600 font-semibold' if endpoint == 'pengaturan_page' else 'text-text-secondary hover:bg-neutral-100 hover:text-text-primary' }}"
+                >
+                    <i data-lucide="settings" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                    <span>Pengaturan</span>
                 </a>
             </div>
             {% endif %}
@@ -154,6 +169,13 @@
             </div>
             <div class="flex items-center gap-3 text-xs text-text-secondary">
                 {% if current_user %}
+                <a
+                    href="{{ url_for('shift_page') }}"
+                    class="inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 font-semibold border {{ 'bg-green-50 text-success border-success/20' if active_shift else 'bg-amber-50 text-warning border-warning/20' }}"
+                >
+                    <i data-lucide="clock" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                    <span>{{ 'Shift Aktif' if active_shift else 'Belum Buka Shift' }}</span>
+                </a>
                 <span class="hidden sm:inline">Masuk sebagai <strong class="text-text-primary">{{ current_user.nama_lengkap }}</strong></span>
                 {% endif %}
             </div>

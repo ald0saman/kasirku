@@ -1,0 +1,188 @@
+{% extends 'base.html' %}
+{% import 'components.html' as ui %}
+
+{% block title %}Shift Kasir — Kasir Toko OOP{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+            <h1 class="text-xl font-bold text-text-primary">Shift Kasir</h1>
+            <p class="text-sm text-text-secondary">Kelola modal awal laci kasir dan rekonsiliasi kas saat tutup shift.</p>
+        </div>
+        {% if shift_aktif %}
+        {{ ui.badge('Shift Aktif', variant='success') }}
+        {% else %}
+        {{ ui.badge('Belum Buka Shift', variant='warning') }}
+        {% endif %}
+    </div>
+
+    {% if not shift_aktif %}
+    <section class="bg-surface border border-border rounded-lg shadow-sm p-5 max-w-xl">
+        <h2 class="text-base font-semibold text-text-primary mb-1">Buka Shift Baru</h2>
+        <p class="text-sm text-text-secondary mb-4">Masukkan jumlah modal awal uang tunai di laci sebelum memulai transaksi.</p>
+        <form method="post" action="{{ url_for('shift_buka') }}" class="space-y-4">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <div>
+                <label for="modal_awal" class="block text-sm font-semibold text-text-primary mb-1.5">Modal Awal Tunai (Rp)</label>
+                <input
+                    id="modal_awal"
+                    name="modal_awal"
+                    type="number"
+                    min="0"
+                    step="1"
+                    required
+                    value="0"
+                    class="w-full min-h-[44px] px-3 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary tabular-nums focus:border-primary-600 focus:outline-none"
+                >
+            </div>
+            {{ ui.button('Mulai Shift', type='submit', variant='primary', icon='play') }}
+        </form>
+    </section>
+    {% else %}
+    {% set modal = shift_aktif.modal_awal | int %}
+    {% set tunai = shift_aktif.total_penjualan_tunai | int %}
+    {% set ekspektasi = modal + tunai %}
+    <section class="bg-surface border border-border rounded-lg shadow-sm p-5 max-w-2xl space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+            <div>
+                <h2 class="text-base font-semibold text-text-primary">Tutup Shift Aktif</h2>
+                <p class="text-xs text-text-secondary">Dibuka pada {{ shift_aktif.waktu_buka }}</p>
+            </div>
+            {{ ui.badge('Kasir: ' ~ shift_aktif.nama_lengkap, variant='primary') }}
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="p-3 rounded-md bg-neutral-50 border border-border">
+                <p class="text-xs text-text-secondary">Modal Awal</p>
+                <p class="text-lg font-bold tabular-nums text-text-primary">Rp {{ "{:,}".format(modal) }}</p>
+            </div>
+            <div class="p-3 rounded-md bg-neutral-50 border border-border">
+                <p class="text-xs text-text-secondary">Penjualan Tunai Sistem</p>
+                <p class="text-lg font-bold tabular-nums text-text-primary">Rp {{ "{:,}".format(tunai) }}</p>
+            </div>
+            <div class="p-3 rounded-md bg-primary-50 border border-primary-600/20">
+                <p class="text-xs text-primary-600 font-semibold">Ekspektasi Kas Laci</p>
+                <p class="text-lg font-bold tabular-nums text-primary-600">Rp {{ "{:,}".format(ekspektasi) }}</p>
+            </div>
+        </div>
+
+        <form method="post" action="{{ url_for('shift_tutup') }}" id="form-tutup-shift" class="space-y-4">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <div>
+                <label for="uang_fisik" class="block text-sm font-semibold text-text-primary mb-1.5">Uang Fisik di Laci (Rp)</label>
+                <input
+                    id="uang_fisik"
+                    name="uang_fisik"
+                    type="number"
+                    min="0"
+                    step="1"
+                    required
+                    value="{{ ekspektasi }}"
+                    data-ekspektasi="{{ ekspektasi }}"
+                    class="w-full min-h-[44px] px-3 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary tabular-nums focus:border-primary-600 focus:outline-none"
+                >
+            </div>
+
+            <div id="info-selisih" class="hidden px-3 py-2.5 rounded-md border text-sm font-semibold"></div>
+
+            <div>
+                <label for="catatan_shift" class="block text-sm font-semibold text-text-primary mb-1.5">
+                    Catatan Shift <span id="label-wajib" class="hidden text-error text-xs">(Wajib diisi karena ada selisih)</span>
+                </label>
+                <input
+                    id="catatan_shift"
+                    name="catatan"
+                    type="text"
+                    maxlength="255"
+                    placeholder="Keterangan serah terima atau alasan selisih..."
+                    class="w-full min-h-[44px] px-3 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary focus:border-primary-600 focus:outline-none"
+                >
+            </div>
+
+            {{ ui.button('Tutup Shift', type='submit', variant='danger', icon='square') }}
+        </form>
+    </section>
+    {% endif %}
+
+    <section class="bg-surface border border-border rounded-lg shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-border flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-text-primary">Riwayat Shift Kasir</h2>
+            <span class="text-xs text-text-secondary">{{ riwayat_shift|length }} catatan</span>
+        </div>
+        {% if not riwayat_shift %}
+        <div class="p-4">
+            {{ ui.empty_state('Belum Ada Riwayat Shift', 'Riwayat buka dan tutup shift akan tampil di sini.', icon='clock') }}
+        </div>
+        {% else %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+                <thead class="bg-neutral-50 border-b border-border text-xs uppercase tracking-wider text-text-secondary">
+                    <tr>
+                        <th class="px-4 py-3 font-semibold">Kasir</th>
+                        <th class="px-4 py-3 font-semibold">Waktu Buka</th>
+                        <th class="px-4 py-3 font-semibold">Waktu Tutup</th>
+                        <th class="px-4 py-3 font-semibold text-right">Modal Awal</th>
+                        <th class="px-4 py-3 font-semibold text-right">Tunai Sistem</th>
+                        <th class="px-4 py-3 font-semibold text-right">Uang Fisik</th>
+                        <th class="px-4 py-3 font-semibold text-right">Selisih</th>
+                        <th class="px-4 py-3 font-semibold">Status</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-border">
+                    {% for s in riwayat_shift %}
+                    <tr class="hover:bg-neutral-50">
+                        <td class="px-4 py-3 font-medium text-text-primary">{{ s.nama_lengkap }}</td>
+                        <td class="px-4 py-3 text-text-secondary whitespace-nowrap">{{ s.waktu_buka }}</td>
+                        <td class="px-4 py-3 text-text-secondary whitespace-nowrap">{{ s.waktu_tutup or '-' }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums">Rp {{ "{:,}".format(s.modal_awal) }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums">Rp {{ "{:,}".format(s.total_penjualan_tunai) }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums">{{ 'Rp ' ~ "{:,}".format(s.uang_fisik) if s.uang_fisik is not none else '-' }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums font-semibold {{ 'text-error' if s.selisih is not none and s.selisih != 0 else 'text-text-primary' }}">
+                            {{ 'Rp ' ~ "{:,}".format(s.selisih) if s.selisih is not none else '-' }}
+                        </td>
+                        <td class="px-4 py-3">
+                            {{ ui.badge('Aktif' if s.status == 'aktif' else 'Tutup', variant='success' if s.status == 'aktif' else 'neutral') }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+    const inputFisik = document.getElementById('uang_fisik');
+    const infoSelisih = document.getElementById('info-selisih');
+    const catatan = document.getElementById('catatan_shift');
+    const labelWajib = document.getElementById('label-wajib');
+    if (!inputFisik || !infoSelisih || !catatan) return;
+
+    const ekspektasi = Number(inputFisik.dataset.ekspektasi || 0);
+    function perbaruiSelisih() {
+        const fisik = Number(inputFisik.value || 0);
+        const selisih = fisik - ekspektasi;
+        if (selisih === 0) {
+            infoSelisih.classList.add('hidden');
+            catatan.required = false;
+            if (labelWajib) labelWajib.classList.add('hidden');
+        } else {
+            infoSelisih.classList.remove('hidden');
+            infoSelisih.className = 'px-3 py-2.5 rounded-md border text-sm font-semibold ' +
+                (selisih < 0 ? 'bg-red-50 border-error/30 text-error' : 'bg-amber-50 border-warning/30 text-warning');
+            infoSelisih.textContent = 'Selisih kas terdeteksi: Rp ' + selisih.toLocaleString('id-ID') + '. Catatan wajib diisi.';
+            catatan.required = true;
+            if (labelWajib) labelWajib.classList.remove('hidden');
+        }
+    }
+
+    inputFisik.addEventListener('input', perbaruiSelisih);
+    perbaruiSelisih();
+})();
+</script>
+{% endblock %}

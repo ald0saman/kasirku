@@ -1,61 +1,169 @@
 {% extends 'base.html' %}
-{% block title %}Manajemen Pengguna — Kasir OOP Toko{% endblock %}
+{% import 'components.html' as ui %}
+
+{% block title %}Pengguna &amp; Audit Log — Kasir Toko OOP{% endblock %}
+
 {% block content %}
-<h1>Manajemen Pengguna</h1>
-<form method="post" action="{{ url_for('users_page') }}">
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="text-xl font-bold text-text-primary">Manajemen Pengguna &amp; Audit Log</h1>
+            <p class="text-sm text-text-secondary">Kelola akun admin/kasir dan pantau jejak aktivitas sensitif sistem.</p>
+        </div>
+        {{ ui.button('Tambah Pengguna', type='button', variant='primary', icon='user-plus', attrs='data-modal-open="modal-tambah-user"') }}
+    </div>
+
+    {# Tab Navigasi #}
+    <div class="flex items-center gap-2 border-b border-border" role="tablist" aria-label="Tab Pengguna dan Audit Log">
+        <button
+            type="button"
+            role="tab"
+            id="tab-btn-users"
+            aria-selected="true"
+            aria-controls="panel-users"
+            class="px-4 py-2.5 text-sm font-semibold border-b-2 border-primary-600 text-primary-600"
+        >
+            Daftar Pengguna ({{ users|length }})
+        </button>
+        <button
+            type="button"
+            role="tab"
+            id="tab-btn-audit"
+            aria-selected="false"
+            aria-controls="panel-audit"
+            class="px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-text-primary"
+        >
+            Audit Log ({{ audit_logs|default([])|length }})
+        </button>
+    </div>
+
+    {# Panel Daftar Pengguna #}
+    <section id="panel-users" role="tabpanel" aria-labelledby="tab-btn-users" class="bg-surface border border-border rounded-lg shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+                <thead class="bg-neutral-50 border-b border-border text-xs uppercase tracking-wider text-text-secondary">
+                    <tr>
+                        <th class="px-4 py-3 font-semibold">Username</th>
+                        <th class="px-4 py-3 font-semibold">Nama Lengkap</th>
+                        <th class="px-4 py-3 font-semibold">Peran</th>
+                        <th class="px-4 py-3 font-semibold">Status</th>
+                        <th class="px-4 py-3 font-semibold text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-border">
+                    {% for u in users %}
+                    <tr class="hover:bg-neutral-50">
+                        <td class="px-4 py-3 font-semibold text-text-primary">@{{ u.username }}</td>
+                        <td class="px-4 py-3 text-text-primary">{{ u.nama_lengkap }}</td>
+                        <td class="px-4 py-3">{{ ui.badge(u.role|title, variant='primary' if u.role == 'admin' else 'neutral') }}</td>
+                        <td class="px-4 py-3">{{ ui.badge('Aktif' if u.is_active else 'Nonaktif', variant='success' if u.is_active else 'danger') }}</td>
+                        <td class="px-4 py-3 text-right">
+                            <form method="post" action="{{ url_for('status_user', id_user=u.id) }}" class="inline">
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="is_active" value="{{ '0' if u.is_active else '1' }}">
+                                {% if current_user and current_user.id == u.id and u.is_active %}
+                                {{ ui.button('Akun Aktif', type='button', variant='secondary', size='sm', disabled=True) }}
+                                {% else %}
+                                {{ ui.button('Nonaktifkan' if u.is_active else 'Aktifkan', type='submit', variant='danger' if u.is_active else 'secondary', size='sm') }}
+                                {% endif %}
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    {# Panel Audit Log #}
+    <section id="panel-audit" role="tabpanel" aria-labelledby="tab-btn-audit" class="hidden bg-surface border border-border rounded-lg shadow-sm overflow-hidden">
+        {% set logs = audit_logs|default([]) %}
+        {% if not logs %}
+        <div class="p-4">
+            {{ ui.empty_state('Belum Ada Catatan Audit', 'Aktivitas perubahan harga, stok, user, pengaturan, dan shift akan tercatat otomatis.', icon='shield-alert') }}
+        </div>
+        {% else %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+                <thead class="bg-neutral-50 border-b border-border text-xs uppercase tracking-wider text-text-secondary">
+                    <tr>
+                        <th class="px-4 py-3 font-semibold">Waktu</th>
+                        <th class="px-4 py-3 font-semibold">Pengguna</th>
+                        <th class="px-4 py-3 font-semibold">Aksi</th>
+                        <th class="px-4 py-3 font-semibold">Tabel</th>
+                        <th class="px-4 py-3 font-semibold">Detail</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-border">
+                    {% for log in logs %}
+                    <tr class="hover:bg-neutral-50">
+                        <td class="px-4 py-3 text-text-secondary whitespace-nowrap">{{ log.created_at }}</td>
+                        <td class="px-4 py-3 font-medium text-text-primary">{{ log.nama_lengkap or log.username or 'Sistem' }}</td>
+                        <td class="px-4 py-3">{{ ui.badge(log.aksi, variant='primary') }}</td>
+                        <td class="px-4 py-3 text-text-secondary">{{ log.tabel }}{% if log.record_id %} #{{ log.record_id }}{% endif %}</td>
+                        <td class="px-4 py-3 text-text-primary">{{ log.detail }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </section>
+</div>
+
+{% call ui.modal('modal-tambah-user', 'Tambah Pengguna Baru') %}
+<form method="post" action="{{ url_for('users_page') }}" class="space-y-4">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <div>
-        <label for="username">Username</label>
-        <input id="username" name="username" type="text" required>
+        <label for="username" class="block text-sm font-semibold text-text-primary mb-1">Username</label>
+        <input id="username" name="username" type="text" required class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
     </div>
     <div>
-        <label for="nama_lengkap">Nama Lengkap</label>
-        <input id="nama_lengkap" name="nama_lengkap" type="text" required>
+        <label for="nama_lengkap" class="block text-sm font-semibold text-text-primary mb-1">Nama Lengkap</label>
+        <input id="nama_lengkap" name="nama_lengkap" type="text" required class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
     </div>
     <div>
-        <label for="role">Role</label>
-        <select id="role" name="role">
+        <label for="role" class="block text-sm font-semibold text-text-primary mb-1">Peran</label>
+        <select id="role" name="role" class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm bg-surface focus:border-primary-600 focus:outline-none">
             <option value="kasir">Kasir</option>
             <option value="admin">Admin</option>
         </select>
     </div>
     <div>
-        <label for="password">Password</label>
-        <input id="password" name="password" type="password" required minlength="6">
+        <label for="password" class="block text-sm font-semibold text-text-primary mb-1">Password</label>
+        <input id="password" name="password" type="password" minlength="6" required class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
     </div>
-    <button type="submit">Tambah Pengguna</button>
+    <div class="flex justify-end gap-2 pt-2">
+        {{ ui.button('Batal', type='button', variant='secondary', attrs='data-modal-close="modal-tambah-user"') }}
+        {{ ui.button('Simpan Pengguna', type='submit', variant='primary', icon='save') }}
+    </div>
 </form>
+{% endcall %}
+{% endblock %}
 
-<table>
-    <thead>
-        <tr>
-            <th>Username</th>
-            <th>Nama Lengkap</th>
-            <th>Role</th>
-            <th>Status</th>
-            <th>Aksi</th>
-        </tr>
-    </thead>
-    <tbody>
-        {% for u in users %}
-        <tr>
-            <td>{{ u.username }}</td>
-            <td>{{ u.nama_lengkap }}</td>
-            <td>{{ u.role }}</td>
-            <td>{{ 'Aktif' if u.is_active else 'Nonaktif' }}</td>
-            <td>
-                <form method="post" action="{{ url_for('status_user', id_user=u.id) }}">
-                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                    <input type="hidden" name="is_active" value="{{ '0' if u.is_active else '1' }}">
-                    <button type="submit">{{ 'Nonaktifkan' if u.is_active else 'Aktifkan' }}</button>
-                </form>
-            </td>
-        </tr>
-        {% else %}
-        <tr>
-            <td colspan="5">Belum ada pengguna.</td>
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
+{% block extra_scripts %}
+<script>
+(function () {
+    const btnUsers = document.getElementById('tab-btn-users');
+    const btnAudit = document.getElementById('tab-btn-audit');
+    const panelUsers = document.getElementById('panel-users');
+    const panelAudit = document.getElementById('panel-audit');
+    if (!btnUsers || !btnAudit || !panelUsers || !panelAudit) return;
+
+    function pilihTab(tab) {
+        const isUsers = tab === 'users';
+        panelUsers.classList.toggle('hidden', !isUsers);
+        panelAudit.classList.toggle('hidden', isUsers);
+        btnUsers.setAttribute('aria-selected', String(isUsers));
+        btnAudit.setAttribute('aria-selected', String(!isUsers));
+        btnUsers.className = 'px-4 py-2.5 text-sm font-semibold border-b-2 ' +
+            (isUsers ? 'border-primary-600 text-primary-600' : 'border-transparent text-text-secondary hover:text-text-primary');
+        btnAudit.className = 'px-4 py-2.5 text-sm font-semibold border-b-2 ' +
+            (!isUsers ? 'border-primary-600 text-primary-600' : 'border-transparent text-text-secondary hover:text-text-primary');
+    }
+
+    btnUsers.addEventListener('click', () => pilihTab('users'));
+    btnAudit.addEventListener('click', () => pilihTab('audit'));
+})();
+</script>
 {% endblock %}

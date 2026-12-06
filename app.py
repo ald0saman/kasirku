@@ -8,15 +8,18 @@ from flask import Flask, Response, abort, flash, jsonify, redirect, render_templ
 from dotenv import load_dotenv
 from pymysql.err import IntegrityError
 from database import Database
-from models import Barang, Pelanggan, Supplier, User
+from models import Barang, Pelanggan, PengaturanToko, Supplier, User
 from repositories import (
+    AuditLogRepository,
     BarangRepository,
     LaporanRepository,
     PelangganRepository,
+    PengaturanRepository,
+    ShiftRepository,
     SupplierRepository,
     UserRepository,
 )
-from services import AuthService, TransaksiService
+from services import AuthService, ShiftService, TransaksiService
 from pdf_service import PdfGenerator
 
 load_dotenv()
@@ -31,9 +34,49 @@ pelanggan_repo = PelangganRepository(db)
 supplier_repo = SupplierRepository(db)
 laporan_repo = LaporanRepository(db)
 user_repo = UserRepository(db)
+shift_repo = ShiftRepository(db)
+audit_repo = AuditLogRepository(db)
+pengaturan_repo = PengaturanRepository(db)
 auth_service = AuthService(user_repo)
 transaksi = TransaksiService(db)
+shift_service = ShiftService(db)
 pdf_gen = PdfGenerator()
+
+
+def _catat_audit(aksi: str, tabel: str, record_id: int | None, detail: str) -> None:
+    """Catat aktivitas penting ke audit_logs."""
+    audit_repo.catat(session.get('user_id'), aksi, tabel, record_id, detail)
+
+
+def _shift_aktif_aman() -> dict | None:
+    """Ambil shift aktif pengguna saat ini secara aman untuk konteks UI."""
+    if 'user_id' not in session:
+        return None
+    try:
+        shift = shift_repo.shift_aktif(int(session['user_id']))
+        if shift:
+            if session.get('shift_id') != shift['id']:
+                session['shift_id'] = shift['id']
+        else:
+            session.pop('shift_id', None)
+        return shift
+    except Exception:
+        return None
+
+
+def _ambil_pengaturan_aman() -> dict:
+    """Ambil pengaturan toko dengan fallback aman jika DB belum tersedia."""
+    try:
+        return pengaturan_repo.ambil()
+    except Exception:
+        return {
+            'id': 1,
+            'nama_toko': 'Toko Kasir OOP',
+            'alamat': '-',
+            'telepon': '-',
+            'ppn_default': 11.0,
+            'footer_struk': 'Terima kasih telah berbelanja',
+        }
 
 
 @app.before_request
@@ -56,6 +99,7 @@ def helper_template():
             'nama_lengkap': session.get('nama_lengkap'),
             'role': session.get('role'),
         } if 'user_id' in session else None,
+        'active_shift': _shift_aktif_aman(),
     }
 
 
@@ -158,12 +202,17 @@ def users_page():
                 role=request.form.get('role', 'kasir').strip(),
                 is_active=True,
             )
-            auth_service.buat_user(user, request.form.get('password', ''))
+            id_baru = auth_service.buat_user(user, request.form.get('password', ''))
+            _catat_audit('TAMBAH_USER', 'users', id_baru, f'Tambah pengguna {user.username} ({user.role})')
             flash('Pengguna berhasil ditambahkan', 'success')
         except (ValueError, IntegrityError, KeyError) as error:
             flash(f'Gagal menambah pengguna: {error}', 'danger')
         return redirect(url_for('users_page'))
-    return render_template('users.html', users=user_repo.semua())
+    try:
+        logs = audit_repo.daftar(limit=100)
+    except Exception:
+        logs = []
+    return render_template('users.html', users=user_repo.semua(), audit_logs=logs)
 
 
 @app.post('/users/<int:id_user>/ubah')
@@ -182,6 +231,7 @@ def ubah_user(id_user):
         )
         password_baru = request.form.get('password', '').strip() or None
         auth_service.ubah_user(id_user, user, password_baru)
+        _catat_audit('UBAH_USER', 'users', id_user, f'Ubah pengguna {user.username} ({user.role}, aktif={is_active})')
         flash('Pengguna berhasil diperbarui', 'success')
     except (ValueError, IntegrityError, KeyError) as error:
         flash(f'Gagal mengubah pengguna: {error}', 'danger')
@@ -197,6 +247,7 @@ def status_user(id_user):
         if id_user == session.get('user_id') and not is_active:
             raise ValueError('Tidak dapat menonaktifkan akun yang sedang digunakan.')
         user_repo.set_aktif(id_user, is_active)
+        _catat_audit('STATUS_USER', 'users', id_user, f"Ubah status pengguna id={id_user} menjadi {'aktif' if is_active else 'nonaktif'}")
         flash('Status pengguna berhasil diperbarui', 'success')
     except ValueError as error:
         flash(str(error), 'danger')
@@ -236,7 +287,9 @@ def masterbarang():
         if session.get('role') != 'admin':
             abort(403, description='Anda tidak memiliki izin untuk mengubah master barang.')
         try:
-            barang_repo.simpan(buat_barang(request.form))
+            barang_baru = buat_barang(request.form)
+            barang_repo.simpan(barang_baru)
+            _catat_audit('TAMBAH_BARANG', 'masterbarang', None, f'Tambah barang {barang_baru.kode_barang} - {barang_baru.nama}')
             flash('Barang berhasil ditambahkan', 'success')
         except (ValueError, IntegrityError, KeyError) as error:
             flash(f'Gagal menambah barang: {error}', 'danger')
@@ -251,7 +304,14 @@ def masterbarang():
 @role_required('admin')
 def ubah_barang(id_barang):
     try:
-        barang_repo.ubah(id_barang, buat_barang(request.form))
+        barang_ubah = buat_barang(request.form)
+        barang_repo.ubah(id_barang, barang_ubah)
+        _catat_audit(
+            'UBAH_BARANG',
+            'masterbarang',
+            id_barang,
+            f'Ubah barang {barang_ubah.kode_barang} (harga_jual={barang_ubah.harga_jual}, stok={barang_ubah.stok})',
+        )
         flash('Barang berhasil diperbarui', 'success')
     except (ValueError, IntegrityError, KeyError) as error:
         flash(f'Gagal mengubah barang: {error}', 'danger')
@@ -264,6 +324,7 @@ def ubah_barang(id_barang):
 def hapus_barang(id_barang):
     try:
         barang_repo.hapus(id_barang)
+        _catat_audit('HAPUS_BARANG', 'masterbarang', id_barang, f'Hapus barang id={id_barang}')
         flash('Barang berhasil dihapus', 'success')
     except (ValueError, IntegrityError) as error:
         flash(f'Gagal menghapus barang: {error}', 'danger')
@@ -326,6 +387,7 @@ def hapus_kontak(jenis, id_kontak):
     repo, _ = KONTAK[jenis]
     try:
         repo.hapus(id_kontak)
+        _catat_audit(f'HAPUS_{jenis.upper()}', f'master{jenis}', id_kontak, f'Hapus {jenis} id={id_kontak}')
         flash(f'{jenis.title()} berhasil dihapus', 'success')
     except IntegrityError:
         flash(f'{jenis.title()} masih dipakai dalam transaksi dan tidak dapat dihapus', 'danger')
@@ -364,6 +426,8 @@ def transaksi_page(jenis):
                 ppn_persen = float(sumber.get('ppn_persen', 11.0 if ppn_aktif else 0.0) or 0.0)
                 if not ppn_aktif and 'ppn_persen' not in sumber:
                     ppn_persen = 0.0
+                aktif = _shift_aktif_aman()
+                shift_id = aktif['id'] if aktif else None
                 hasil = transaksi.penjualan(
                     pelanggan_id=orang_id,
                     items=items,
@@ -373,7 +437,7 @@ def transaksi_page(jenis):
                     diskon_nilai=diskon_nilai,
                     ppn_persen=ppn_persen,
                     metode_bayar=metode_bayar,
-                    shift_id=session.get('shift_id'),
+                    shift_id=shift_id,
                     catatan=catatan,
                 )
             else:
@@ -429,7 +493,7 @@ def transaksi_page(jenis):
         jenis=jenis,
         orang=repo_orang.semua(),
         barang=daftar_barang,
-        ppn_default=11.0,
+        ppn_default=float(_ambil_pengaturan_aman().get('ppn_default', 11.0)),
     )
 
 
@@ -514,6 +578,93 @@ def retur_transaksi(jenis, id_transaksi):
     except (ValueError, IntegrityError, KeyError, TypeError) as error:
         flash(f'Gagal mencatat retur: {error}', 'danger')
     return redirect(url_for('transaksi_detail', jenis=jenis, id_transaksi=id_transaksi))
+
+
+@app.get('/shift')
+@login_required
+def shift_page():
+    user_id = int(session['user_id'])
+    aktif = shift_repo.shift_aktif(user_id)
+    if aktif:
+        session['shift_id'] = aktif['id']
+    else:
+        session.pop('shift_id', None)
+    riwayat_user = None if session.get('role') == 'admin' else user_id
+    return render_template(
+        'shift.html',
+        shift_aktif=aktif,
+        riwayat_shift=shift_repo.riwayat(user_id=riwayat_user),
+    )
+
+
+@app.post('/shift/buka')
+@login_required
+def shift_buka():
+    try:
+        modal_awal = int(request.form.get('modal_awal', '0') or '0')
+        hasil = shift_service.buka_shift(int(session['user_id']), modal_awal)
+        session['shift_id'] = hasil['id']
+        flash(f"Shift dibuka dengan modal awal Rp {hasil['modal_awal']:,}.", 'success')
+    except (ValueError, IntegrityError) as error:
+        flash(f'Gagal membuka shift: {error}', 'danger')
+    return redirect(url_for('shift_page'))
+
+
+@app.post('/shift/tutup')
+@login_required
+def shift_tutup():
+    try:
+        uang_fisik = int(request.form.get('uang_fisik', '0') or '0')
+        catatan = request.form.get('catatan', '').strip()
+        hasil = shift_service.tutup_shift(int(session['user_id']), uang_fisik, catatan)
+        session.pop('shift_id', None)
+        flash(
+            f"Shift ditutup. Ekspektasi Rp {hasil['ekspektasi']:,}, Fisik Rp {hasil['uang_fisik']:,}, Selisih Rp {hasil['selisih']:,}.",
+            'success' if hasil['selisih'] == 0 else 'warning',
+        )
+    except (ValueError, IntegrityError) as error:
+        flash(f'Gagal menutup shift: {error}', 'danger')
+    return redirect(url_for('shift_page'))
+
+
+@app.route('/pengaturan', methods=['GET', 'POST'])
+@login_required
+@role_required('admin')
+def pengaturan_page():
+    if request.method == 'POST':
+        try:
+            pengaturan = PengaturanToko(
+                nama_toko=request.form.get('nama_toko', '').strip(),
+                alamat=request.form.get('alamat', '').strip(),
+                telepon=request.form.get('telepon', '').strip(),
+                ppn_default=float(request.form.get('ppn_default', '0') or '0'),
+                footer_struk=request.form.get('footer_struk', '').strip(),
+            )
+            pengaturan_repo.simpan(pengaturan)
+            _catat_audit(
+                'UBAH_PENGATURAN',
+                'pengaturan_toko',
+                1,
+                f'Ubah profil toko {pengaturan.nama_toko} (PPN {pengaturan.ppn_default}%)',
+            )
+            flash('Pengaturan toko berhasil disimpan', 'success')
+        except (ValueError, IntegrityError) as error:
+            flash(f'Gagal menyimpan pengaturan: {error}', 'danger')
+        return redirect(url_for('pengaturan_page'))
+    return render_template('pengaturan.html', toko=pengaturan_repo.ambil())
+
+
+@app.get('/pengaturan/backup')
+@login_required
+@role_required('admin')
+def pengaturan_backup():
+    sql_dump = pengaturan_repo.ekspor_sql()
+    _catat_audit('BACKUP_SQL', 'pengaturan_toko', 1, 'Unduh backup database SQL')
+    return Response(
+        sql_dump,
+        mimetype='application/sql',
+        headers={'Content-Disposition': 'attachment; filename="backup-pos-oop.sql"'},
+    )
 
 
 if __name__ == '__main__':
