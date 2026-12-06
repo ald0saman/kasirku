@@ -1,0 +1,83 @@
+{# Komponen UI reusable sesuai DESIGN.md Bagian 7 #}
+
+{% macro button(label, type='button', variant='primary', size='md', icon=None, disabled=False, extra_classes='', attrs='') %}
+{%- set variant_classes = {
+    'primary': 'bg-primary-600 text-white hover:bg-primary-700 border border-transparent',
+    'secondary': 'bg-surface text-text-primary border border-neutral-300 hover:bg-neutral-100',
+    'danger': 'bg-error text-white hover:opacity-90 border border-transparent',
+    'ghost': 'bg-transparent text-text-secondary hover:bg-neutral-100 hover:text-text-primary border border-transparent'
+} -%}
+{%- set size_classes = {
+    'sm': 'min-h-[32px] px-3 py-1.5 text-xs',
+    'md': 'min-h-[40px] px-4 py-2 text-sm',
+    'lg': 'min-h-[44px] px-5 py-2.5 text-sm'
+} -%}
+<button
+    type="{{ type }}"
+    {% if disabled %}disabled{% endif %}
+    class="inline-flex items-center justify-center gap-2 rounded-md font-semibold transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed {{ variant_classes.get(variant, variant_classes['primary']) }} {{ size_classes.get(size, size_classes['md']) }} {{ extra_classes }}"
+    {{ attrs|safe }}
+>
+    {% if icon %}<i data-lucide="{{ icon }}" class="w-4 h-4 shrink-0" aria-hidden="true"></i>{% endif %}
+    <span>{{ label }}</span>
+</button>
+{% endmacro %}
+
+
+{% macro badge(text, variant='neutral') %}
+{%- set badge_classes = {
+    'primary': 'bg-primary-50 text-primary-600 border border-primary-600/20',
+    'success': 'bg-green-50 text-success border border-success/20',
+    'warning': 'bg-amber-50 text-warning border border-warning/20',
+    'danger': 'bg-red-50 text-error border border-error/20',
+    'neutral': 'bg-neutral-100 text-text-secondary border border-border'
+} -%}
+<span class="inline-flex items-center rounded-sm px-2.5 py-1 text-xs font-semibold {{ badge_classes.get(variant, badge_classes['neutral']) }}">
+    {{ text }}
+</span>
+{% endmacro %}
+
+
+{% macro empty_state(title, description, icon='inbox', cta_label=None, cta_href=None) %}
+<div class="flex flex-col items-center justify-center text-center py-10 px-4 border border-dashed border-border rounded-lg bg-surface">
+    <div class="w-12 h-12 rounded-md bg-neutral-100 text-text-secondary flex items-center justify-center mb-3">
+        <i data-lucide="{{ icon }}" class="w-8 h-8" aria-hidden="true"></i>
+    </div>
+    <h3 class="text-base font-semibold text-text-primary mb-1">{{ title }}</h3>
+    <p class="text-sm text-text-secondary max-w-md mb-4">{{ description }}</p>
+    {% if cta_label and cta_href %}
+    <a href="{{ cta_href }}" class="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold bg-primary-600 text-white hover:bg-primary-700 transition-colors duration-150">
+        {{ cta_label }}
+    </a>
+    {% endif %}
+</div>
+{% endmacro %}
+
+
+{% macro modal(modal_id, title) %}
+<div
+    id="{{ modal_id }}"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="{{ modal_id }}-title"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/45"
+    data-modal
+>
+    <div class="w-full max-w-lg bg-surface border border-border rounded-xl shadow-lg overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-border">
+            <h2 id="{{ modal_id }}-title" class="text-base font-semibold text-text-primary">{{ title }}</h2>
+            <button
+                type="button"
+                data-modal-close="{{ modal_id }}"
+                aria-label="Tutup modal"
+                class="inline-flex items-center justify-center min-h-[40px] min-w-[40px] rounded-md text-text-secondary hover:bg-neutral-100 hover:text-text-primary transition-colors duration-150"
+            >
+                <i data-lucide="x" class="w-5 h-5" aria-hidden="true"></i>
+            </button>
+        </div>
+        <div class="p-5">
+            {{ caller() }}
+        </div>
+    </div>
+</div>
+{% endmacro %}

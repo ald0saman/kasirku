@@ -1,64 +1,249 @@
+{% import 'components.html' as ui %}
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Kasir OOP Toko{% endblock %}</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <style>
-        body { background-color: #f4f6f9; }
-        .navbar-brand { font-weight: 700; letter-spacing: 0.3px; }
-        .card { border: none; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
-    </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 </head>
-<body>
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary mb-4">
-        <div class="container">
-            <a class="navbar-brand" href="{{ url_for('index') }}">Kasir Toko OOP</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
+<body class="bg-canvas text-text-primary min-h-screen antialiased">
+    {# Backdrop Mobile Drawer #}
+    <div
+        id="sidebar-backdrop"
+        class="hidden fixed inset-0 z-20 bg-neutral-900/45 lg:hidden"
+        aria-hidden="true"
+    ></div>
+
+    {# Sidebar Kiri (240px desktop, drawer mobile/tablet) #}
+    <aside
+        id="app-sidebar"
+        aria-label="Navigasi Utama"
+        class="fixed inset-y-0 left-0 z-30 w-[240px] bg-surface border-r border-border flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200"
+    >
+        <div class="h-[56px] px-4 border-b border-border flex items-center justify-between shrink-0">
+            <a href="{{ url_for('index') }}" class="flex items-center gap-2.5 text-text-primary font-bold text-base">
+                <span class="w-8 h-8 rounded-md bg-primary-600 text-white flex items-center justify-center">
+                    <i data-lucide="store" class="w-4 h-4" aria-hidden="true"></i>
+                </span>
+                <span>Kasir Toko OOP</span>
+            </a>
+            <button
+                type="button"
+                id="sidebar-close-btn"
+                aria-label="Tutup menu navigasi"
+                class="lg:hidden inline-flex items-center justify-center min-h-[40px] min-w-[40px] rounded-md text-text-secondary hover:bg-neutral-100"
+            >
+                <i data-lucide="x" class="w-5 h-5" aria-hidden="true"></i>
             </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav me-auto">
-                    <li class="nav-item">
-                        <a class="nav-link {% if request.endpoint == 'index' %}active{% endif %}" href="{{ url_for('index') }}">Dashboard</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {% if request.endpoint == 'masterbarang' %}active{% endif %}" href="{{ url_for('masterbarang') }}">Barang</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {% if request.endpoint == 'masterpelanggan' %}active{% endif %}" href="{{ url_for('masterpelanggan') }}">Pelanggan</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {% if request.endpoint == 'mastersupplier' %}active{% endif %}" href="{{ url_for('mastersupplier') }}">Supplier</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {% if request.endpoint == 'transaksi_page' and request.view_args.get('jenis') == 'penjualan' %}active{% endif %}" href="{{ url_for('transaksi_page', jenis='penjualan') }}">Penjualan</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {% if request.endpoint == 'transaksi_page' and request.view_args.get('jenis') == 'pembelian' %}active{% endif %}" href="{{ url_for('transaksi_page', jenis='pembelian') }}">Pembelian</a>
-                    </li>
-                </ul>
-            </div>
         </div>
-    </nav>
 
-    <main class="container pb-5">
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-                        {{ message }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
-                    </div>
-                {% endfor %}
+        <nav class="flex-1 overflow-y-auto p-3 space-y-1">
+            {% set endpoint = request.endpoint or '' %}
+            {% set jenis_arg = request.view_args.get('jenis') if request.view_args else '' %}
+
+            <a
+                href="{{ url_for('index') }}"
+                class="flex items-center gap-3 px-3 min-h-[44px] rounded-md text-sm transition-colors duration-150 {{ 'bg-primary-50 text-primary-600 font-semibold' if endpoint == 'index' else 'text-text-secondary hover:bg-neutral-100 hover:text-text-primary' }}"
+            >
+                <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                <span>Dashboard</span>
+            </a>
+
+            <a
+                href="{{ url_for('transaksi_page', jenis='penjualan') }}"
+                class="flex items-center gap-3 px-3 min-h-[44px] rounded-md text-sm transition-colors duration-150 {{ 'bg-primary-50 text-primary-600 font-semibold' if endpoint == 'transaksi_page' and jenis_arg == 'penjualan' else 'text-text-secondary hover:bg-neutral-100 hover:text-text-primary' }}"
+            >
+                <i data-lucide="shopping-cart" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                <span>Kasir / Penjualan</span>
+            </a>
+
+            <a
+                href="{{ url_for('transaksi_page', jenis='pembelian') }}"
+                class="flex items-center gap-3 px-3 min-h-[44px] rounded-md text-sm transition-colors duration-150 {{ 'bg-primary-50 text-primary-600 font-semibold' if endpoint == 'transaksi_page' and jenis_arg == 'pembelian' else 'text-text-secondary hover:bg-neutral-100 hover:text-text-primary' }}"
+            >
+                <i data-lucide="package-plus" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                <span>Pembelian</span>
+            </a>
+
+            <a
+                href="{{ url_for('masterbarang') }}"
+                class="flex items-center gap-3 px-3 min-h-[44px] rounded-md text-sm transition-colors duration-150 {{ 'bg-primary-50 text-primary-600 font-semibold' if endpoint == 'masterbarang' else 'text-text-secondary hover:bg-neutral-100 hover:text-text-primary' }}"
+            >
+                <i data-lucide="package" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                <span>Barang</span>
+            </a>
+
+            <a
+                href="{{ url_for('masterpelanggan') }}"
+                class="flex items-center gap-3 px-3 min-h-[44px] rounded-md text-sm transition-colors duration-150 {{ 'bg-primary-50 text-primary-600 font-semibold' if endpoint == 'masterpelanggan' else 'text-text-secondary hover:bg-neutral-100 hover:text-text-primary' }}"
+            >
+                <i data-lucide="users" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                <span>Pelanggan</span>
+            </a>
+
+            <a
+                href="{{ url_for('mastersupplier') }}"
+                class="flex items-center gap-3 px-3 min-h-[44px] rounded-md text-sm transition-colors duration-150 {{ 'bg-primary-50 text-primary-600 font-semibold' if endpoint == 'mastersupplier' else 'text-text-secondary hover:bg-neutral-100 hover:text-text-primary' }}"
+            >
+                <i data-lucide="truck" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                <span>Supplier</span>
+            </a>
+
+            {% if current_user and current_user.role == 'admin' %}
+            <div class="pt-3 mt-3 border-t border-border">
+                <p class="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-neutral-500">Admin</p>
+                <a
+                    href="{{ url_for('users_page') }}"
+                    class="flex items-center gap-3 px-3 min-h-[44px] rounded-md text-sm transition-colors duration-150 {{ 'bg-primary-50 text-primary-600 font-semibold' if endpoint == 'users_page' else 'text-text-secondary hover:bg-neutral-100 hover:text-text-primary' }}"
+                >
+                    <i data-lucide="shield-check" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                    <span>Pengguna</span>
+                </a>
+            </div>
             {% endif %}
-        {% endwith %}
+        </nav>
 
-        {% block content %}{% endblock %}
-    </main>
+        {% if current_user %}
+        <div class="p-3 border-t border-border bg-neutral-50 space-y-2">
+            <div class="flex items-center justify-between gap-2 px-1">
+                <div class="min-w-0">
+                    <p class="text-sm font-semibold text-text-primary truncate">{{ current_user.nama_lengkap }}</p>
+                    <p class="text-xs text-text-secondary truncate">@{{ current_user.username }}</p>
+                </div>
+                {{ ui.badge('Admin' if current_user.role == 'admin' else 'Kasir', 'primary' if current_user.role == 'admin' else 'neutral') }}
+            </div>
+            <form method="post" action="{{ url_for('logout') }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <button
+                    type="submit"
+                    class="w-full inline-flex items-center justify-center gap-2 min-h-[40px] px-3 py-2 rounded-md text-sm font-semibold text-text-secondary bg-surface border border-neutral-300 hover:bg-neutral-100 hover:text-text-primary transition-colors duration-150"
+                >
+                    <i data-lucide="log-out" class="w-4 h-4" aria-hidden="true"></i>
+                    <span>Keluar</span>
+                </button>
+            </form>
+        </div>
+        {% endif %}
+    </aside>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    {# Area Konten Utama #}
+    <div class="lg:pl-[240px] min-h-screen flex flex-col">
+        {# Topbar (56px) #}
+        <header class="sticky top-0 z-20 h-[56px] bg-surface border-b border-border px-4 lg:px-6 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <button
+                    type="button"
+                    id="sidebar-open-btn"
+                    aria-label="Buka menu navigasi"
+                    aria-expanded="false"
+                    aria-controls="app-sidebar"
+                    class="lg:hidden inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-md text-text-primary hover:bg-neutral-100"
+                >
+                    <i data-lucide="menu" class="w-5 h-5" aria-hidden="true"></i>
+                </button>
+                <span class="text-sm font-semibold text-text-primary lg:hidden">Kasir Toko OOP</span>
+            </div>
+            <div class="flex items-center gap-3 text-xs text-text-secondary">
+                {% if current_user %}
+                <span class="hidden sm:inline">Masuk sebagai <strong class="text-text-primary">{{ current_user.nama_lengkap }}</strong></span>
+                {% endif %}
+            </div>
+        </header>
+
+        {# Container Toast (aria-live) #}
+        <div
+            id="toast-container"
+            aria-live="polite"
+            class="fixed top-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"
+        >
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        {% set is_error = category in ('danger', 'error') %}
+                        {% set is_warning = category == 'warning' %}
+                        <div
+                            role="{{ 'alert' if is_error else 'status' }}"
+                            aria-live="{{ 'assertive' if is_error else 'polite' }}"
+                            data-toast
+                            data-autohide="{{ 'false' if is_error else 'true' }}"
+                            class="pointer-events-auto flex items-start gap-3 p-3.5 rounded-lg bg-surface border shadow-md {{ 'border-error/40 text-error' if is_error else ('border-warning/40 text-warning' if is_warning else 'border-success/40 text-success') }}"
+                        >
+                            <i
+                                data-lucide="{{ 'alert-circle' if is_error else ('alert-triangle' if is_warning else 'check-circle-2') }}"
+                                class="w-5 h-5 shrink-0 mt-0.5"
+                                aria-hidden="true"
+                            ></i>
+                            <p class="flex-1 text-sm font-medium text-text-primary">{{ message }}</p>
+                            <button
+                                type="button"
+                                data-toast-close
+                                aria-label="Tutup notifikasi"
+                                class="inline-flex items-center justify-center min-h-[32px] min-w-[32px] rounded-md text-text-secondary hover:bg-neutral-100"
+                            >
+                                <i data-lucide="x" class="w-4 h-4" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+        </div>
+
+        <main class="flex-1 p-4 lg:p-6">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/lucide.min.js') }}"></script>
+    <script>
+        (function () {
+            if (window.lucide) {
+                window.lucide.createIcons();
+            }
+
+            var sidebar = document.getElementById('app-sidebar');
+            var backdrop = document.getElementById('sidebar-backdrop');
+            var openBtn = document.getElementById('sidebar-open-btn');
+            var closeBtn = document.getElementById('sidebar-close-btn');
+
+            function setSidebar(open) {
+                if (!sidebar || !backdrop || !openBtn) return;
+                sidebar.classList.toggle('-translate-x-full', !open);
+                backdrop.classList.toggle('hidden', !open);
+                openBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            }
+
+            if (openBtn) openBtn.addEventListener('click', function () { setSidebar(true); });
+            if (closeBtn) closeBtn.addEventListener('click', function () { setSidebar(false); });
+            if (backdrop) backdrop.addEventListener('click', function () { setSidebar(false); });
+
+            document.querySelectorAll('[data-toast]').forEach(function (toast) {
+                var closeToastBtn = toast.querySelector('[data-toast-close]');
+                if (closeToastBtn) {
+                    closeToastBtn.addEventListener('click', function () { toast.remove(); });
+                }
+                if (toast.getAttribute('data-autohide') === 'true') {
+                    setTimeout(function () { toast.remove(); }, 4000);
+                }
+            });
+
+            document.querySelectorAll('[data-modal-close]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var target = document.getElementById(btn.getAttribute('data-modal-close'));
+                    if (target) target.classList.add('hidden');
+                });
+            });
+
+            document.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape') {
+                    setSidebar(false);
+                    document.querySelectorAll('[data-modal]:not(.hidden)').forEach(function (m) {
+                        m.classList.add('hidden');
+                    });
+                }
+            });
+        })();
+    </script>
     {% block scripts %}{% endblock %}
 </body>
 </html>

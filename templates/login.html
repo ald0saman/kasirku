@@ -4,28 +4,117 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Masuk — Kasir OOP Toko</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 </head>
-<body>
-    <main>
-        <h1>Masuk</h1>
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% for kategori, pesan in messages %}
-                <p role="alert">{{ pesan }}</p>
-            {% endfor %}
-        {% endwith %}
-        <form method="post" action="{{ url_for('login') }}">
-            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="next" value="{{ next_url }}">
-            <div>
-                <label for="username">Username</label>
-                <input id="username" name="username" type="text" required autocomplete="username">
+<body class="bg-canvas text-text-primary min-h-screen flex items-center justify-center p-4 antialiased">
+    <main class="w-full max-w-[400px]">
+        <div class="bg-surface border border-border rounded-lg shadow-sm p-6">
+            <div class="flex flex-col items-center text-center mb-6">
+                <div class="w-12 h-12 rounded-md bg-primary-50 text-primary-600 flex items-center justify-center mb-3">
+                    <i data-lucide="store" class="w-6 h-6" aria-hidden="true"></i>
+                </div>
+                <h1 class="text-xl font-bold text-text-primary">Kasir Toko OOP</h1>
+                <p class="text-sm text-text-secondary mt-1">Masuk untuk mulai mengoperasikan kasir</p>
             </div>
-            <div>
-                <label for="password">Password</label>
-                <input id="password" name="password" type="password" required autocomplete="current-password">
-            </div>
-            <button type="submit">Masuk</button>
-        </form>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="space-y-2 mb-4">
+                        {% for kategori, pesan in messages %}
+                            {% set is_error = kategori in ('danger', 'error') %}
+                            <div
+                                role="{{ 'alert' if is_error else 'status' }}"
+                                aria-live="{{ 'assertive' if is_error else 'polite' }}"
+                                class="flex items-start gap-2.5 p-3 rounded-md border text-sm {{ 'bg-red-50 border-error/30 text-error' if is_error else 'bg-green-50 border-success/30 text-success' }}"
+                            >
+                                <i
+                                    data-lucide="{{ 'alert-circle' if is_error else 'check-circle-2' }}"
+                                    class="w-4 h-4 shrink-0 mt-0.5"
+                                    aria-hidden="true"
+                                ></i>
+                                <span>{{ pesan }}</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+
+            <form method="post" action="{{ url_for('login') }}" id="login-form" class="space-y-4">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ next_url }}">
+
+                <div>
+                    <label for="username" class="block text-sm font-medium text-text-primary mb-1.5">Username</label>
+                    <input
+                        id="username"
+                        name="username"
+                        type="text"
+                        required
+                        autofocus
+                        autocomplete="username"
+                        class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary focus:border-primary-600 focus:outline-none"
+                    >
+                </div>
+
+                <div>
+                    <label for="password" class="block text-sm font-medium text-text-primary mb-1.5">Password</label>
+                    <div class="relative">
+                        <input
+                            id="password"
+                            name="password"
+                            type="password"
+                            required
+                            autocomplete="current-password"
+                            class="w-full min-h-[40px] pl-3 pr-11 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary focus:border-primary-600 focus:outline-none"
+                        >
+                        <button
+                            type="button"
+                            id="toggle-password"
+                            aria-label="Tampilkan password"
+                            class="absolute inset-y-0 right-0 flex items-center justify-center min-w-[40px] min-h-[40px] text-text-secondary hover:text-text-primary rounded-r-md"
+                        >
+                            <i data-lucide="eye" id="toggle-password-icon" class="w-4 h-4" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button
+                    type="submit"
+                    id="login-submit-btn"
+                    class="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-md bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold transition-colors duration-150 disabled:opacity-50"
+                >
+                    <i data-lucide="log-in" class="w-4 h-4" aria-hidden="true"></i>
+                    <span id="login-submit-text">Masuk</span>
+                </button>
+            </form>
+        </div>
     </main>
+
+    <script src="{{ url_for('static', filename='js/lucide.min.js') }}"></script>
+    <script>
+        (function () {
+            if (window.lucide) {
+                window.lucide.createIcons();
+            }
+            var passwordInput = document.getElementById('password');
+            var toggleBtn = document.getElementById('toggle-password');
+            if (toggleBtn && passwordInput) {
+                toggleBtn.addEventListener('click', function () {
+                    var show = passwordInput.type === 'password';
+                    passwordInput.type = show ? 'text' : 'password';
+                    toggleBtn.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+                });
+            }
+            var form = document.getElementById('login-form');
+            var submitBtn = document.getElementById('login-submit-btn');
+            var submitText = document.getElementById('login-submit-text');
+            if (form && submitBtn && submitText) {
+                form.addEventListener('submit', function () {
+                    submitBtn.disabled = true;
+                    submitText.textContent = 'Memproses...';
+                });
+            }
+        })();
+    </script>
 </body>
 </html>
