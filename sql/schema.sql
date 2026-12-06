@@ -1,0 +1,64 @@
+CREATE DATABASE IF NOT EXISTS pos_oop
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+USE pos_oop;
+
+CREATE TABLE IF NOT EXISTS masterbarang (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    kode_barang VARCHAR(15) NOT NULL UNIQUE,
+    nama VARCHAR(100) NOT NULL,
+    merk VARCHAR(100) NOT NULL DEFAULT '',
+    harga_beli BIGINT NOT NULL DEFAULT 0,
+    harga_jual BIGINT NOT NULL DEFAULT 0,
+    stok INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS masterpelanggan (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nama VARCHAR(100) NOT NULL,
+    telepon VARCHAR(25) NOT NULL DEFAULT '',
+    alamat VARCHAR(255) NOT NULL DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS mastersupplier (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nama VARCHAR(100) NOT NULL,
+    telepon VARCHAR(25) NOT NULL DEFAULT '',
+    alamat VARCHAR(255) NOT NULL DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS penjualan (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    pelanggan_id INT NOT NULL,
+    barang_id INT NOT NULL,
+    jumlah INT NOT NULL,
+    harga_satuan BIGINT NOT NULL,
+    total BIGINT NOT NULL,
+    bayar BIGINT NOT NULL,
+    kembalian BIGINT NOT NULL,
+    tanggal DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_penjualan_pelanggan FOREIGN KEY (pelanggan_id)
+        REFERENCES masterpelanggan(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_penjualan_barang FOREIGN KEY (barang_id)
+        REFERENCES masterbarang(id) ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS pembelian (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    supplier_id INT NOT NULL,
+    barang_id INT NOT NULL,
+    jumlah INT NOT NULL,
+    harga_satuan BIGINT NOT NULL,
+    total BIGINT NOT NULL,
+    bayar BIGINT NOT NULL,
+    kembalian BIGINT NOT NULL,
+    tanggal DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_pembelian_supplier FOREIGN KEY (supplier_id)
+        REFERENCES mastersupplier(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_pembelian_barang FOREIGN KEY (barang_id)
+        REFERENCES masterbarang(id) ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB;
