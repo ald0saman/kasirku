@@ -18,6 +18,14 @@
             <a href="{{ url_for('transaksi_page', jenis=jenis) }}" class="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 rounded-md text-sm font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">
                 Kembali ke Kasir
             </a>
+            <a href="{{ url_for('transaksi_pdf', jenis=jenis, id_transaksi=header.id, format='thermal') }}" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 rounded-md text-sm font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">
+                <i data-lucide="printer" class="w-4 h-4" aria-hidden="true"></i>
+                <span>Cetak Struk 80mm (PDF)</span>
+            </a>
+            <a href="{{ url_for('transaksi_pdf', jenis=jenis, id_transaksi=header.id, format='a4') }}" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 rounded-md text-sm font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">
+                <i data-lucide="file-text" class="w-4 h-4" aria-hidden="true"></i>
+                <span>Unduh Invoice A4 (PDF)</span>
+            </a>
             <button type="button" data-modal-open="modal-retur" class="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 rounded-md text-sm font-semibold bg-primary-600 text-white hover:bg-primary-700">
                 <i data-lucide="rotate-ccw" class="w-4 h-4" aria-hidden="true"></i>
                 <span>Catat Retur</span>

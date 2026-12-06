@@ -4,7 +4,7 @@ import json
 import os
 import secrets
 from urllib.parse import urlparse
-from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
+from flask import Flask, Response, abort, flash, jsonify, redirect, render_template, request, session, url_for
 from dotenv import load_dotenv
 from pymysql.err import IntegrityError
 from database import Database
@@ -17,6 +17,7 @@ from repositories import (
     UserRepository,
 )
 from services import AuthService, TransaksiService
+from pdf_service import PdfGenerator
 
 load_dotenv()
 app = Flask(__name__)
@@ -32,6 +33,7 @@ laporan_repo = LaporanRepository(db)
 user_repo = UserRepository(db)
 auth_service = AuthService(user_repo)
 transaksi = TransaksiService(db)
+pdf_gen = PdfGenerator()
 
 
 @app.before_request
@@ -393,6 +395,8 @@ def transaksi_page(jenis):
                     'ok': True,
                     'transaksi': hasil,
                     'detail_url': url_for('transaksi_detail', jenis=jenis, id_transaksi=hasil['id']),
+                    'pdf_thermal_url': url_for('transaksi_pdf', jenis=jenis, id_transaksi=hasil['id'], format='thermal'),
+                    'pdf_a4_url': url_for('transaksi_pdf', jenis=jenis, id_transaksi=hasil['id'], format='a4'),
                 })
             flash(
                 f"Transaksi {hasil['no_faktur']} berhasil disimpan. "
@@ -444,6 +448,34 @@ def transaksi_detail(jenis, id_transaksi):
         header=detail['header'],
         items=detail['items'],
         retur_list=detail.get('retur', []),
+    )
+
+
+@app.get('/transaksi/<jenis>/<int:id_transaksi>/pdf')
+@login_required
+def transaksi_pdf(jenis, id_transaksi):
+    if jenis not in ('pembelian', 'penjualan'):
+        abort(404)
+    fmt = request.args.get('format', 'thermal').lower()
+    if fmt not in ('thermal', 'a4'):
+        abort(400, description='Format PDF harus thermal atau a4.')
+    detail = laporan_repo.detail_transaksi(jenis, id_transaksi)
+    if detail is None:
+        abort(404)
+
+    toko = laporan_repo.profil_toko() if hasattr(laporan_repo, 'profil_toko') else None
+    header = detail['header']
+    items = detail['items']
+    if fmt == 'a4':
+        pdf_bytes = pdf_gen.kwitansi_a4(jenis, header, items, toko=toko)
+    else:
+        pdf_bytes = pdf_gen.kwitansi_thermal_80mm(jenis, header, items, toko=toko)
+
+    no_faktur = str(header.get('no_faktur') or f'{jenis}-{id_transaksi}')
+    return Response(
+        pdf_bytes,
+        mimetype='application/pdf',
+        headers={'Content-Disposition': f'inline; filename="{no_faktur}-{fmt}.pdf"'},
     )
 
 

@@ -405,6 +405,27 @@ class LaporanRepository:
         finally:
             conn.close()
 
+    def profil_toko(self) -> dict:
+        """Ambil profil identitas toko dari pengaturan_toko."""
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    'SELECT nama_toko, alamat, telepon, ppn_default, footer_struk FROM pengaturan_toko WHERE id=1'
+                )
+                row = cur.fetchone()
+                if row:
+                    return row
+                return {
+                    'nama_toko': 'Toko Kasir OOP',
+                    'alamat': '-',
+                    'telepon': '-',
+                    'ppn_default': 11.0,
+                    'footer_struk': 'Terima kasih telah berbelanja',
+                }
+        finally:
+            conn.close()
+
 
 class UserRepository:
     """Repository untuk manajemen data akun pengguna (users)."""

@@ -297,11 +297,11 @@
             </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <a id="sukses-pdf-thermal" href="#" class="inline-flex items-center justify-center gap-2 min-h-[40px] px-3 rounded-md text-xs font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">
+            <a id="sukses-pdf-thermal" href="#" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-2 min-h-[40px] px-3 rounded-md text-xs font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">
                 <i data-lucide="printer" class="w-4 h-4" aria-hidden="true"></i>
                 <span>Cetak Struk 80mm (PDF)</span>
             </a>
-            <a id="sukses-pdf-a4" href="#" class="inline-flex items-center justify-center gap-2 min-h-[40px] px-3 rounded-md text-xs font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">
+            <a id="sukses-pdf-a4" href="#" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-2 min-h-[40px] px-3 rounded-md text-xs font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">
                 <i data-lucide="file-text" class="w-4 h-4" aria-hidden="true"></i>
                 <span>Cetak Invoice A4 (PDF)</span>
             </a>
@@ -642,8 +642,8 @@
                     document.getElementById('sukses-grand-total').textContent = formatRp(trx.grand_total);
                     document.getElementById('sukses-kembalian').textContent = formatRp(trx.kembalian);
                     document.getElementById('sukses-detail-link').href = resp.data.detail_url;
-                    document.getElementById('sukses-pdf-thermal').href = resp.data.detail_url;
-                    document.getElementById('sukses-pdf-a4').href = resp.data.detail_url;
+                    document.getElementById('sukses-pdf-thermal').href = resp.data.pdf_thermal_url || resp.data.detail_url;
+                    document.getElementById('sukses-pdf-a4').href = resp.data.pdf_a4_url || resp.data.detail_url;
                     document.getElementById('modal-checkout-sukses').classList.remove('hidden');
                 })
                 .catch(function () {
