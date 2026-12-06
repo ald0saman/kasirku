@@ -375,3 +375,109 @@ class TransaksiService:
             raise
         finally:
             conn.close()
+
+    def retur_barang(
+        self,
+        jenis: str,
+        referensi_id: int,
+        barang_id: int,
+        jumlah: int,
+        user_id: int,
+        alasan: str = '',
+    ) -> dict:
+        """Catat retur per item dan kembalikan/sesuaikan stok barang secara atomik."""
+        if jenis not in self._KONFIG:
+            raise ValueError('Jenis transaksi retur tidak valid')
+        for val, label in (
+            (referensi_id, 'ID transaksi'),
+            (barang_id, 'ID barang'),
+            (jumlah, 'Jumlah retur'),
+            (user_id, 'ID pengguna'),
+        ):
+            if type(val) is not int or val <= 0:
+                raise ValueError(f'{label} harus bilangan bulat lebih dari 0')
+        if type(alasan) is not str or len(alasan) > 255:
+            raise ValueError('Alasan retur harus berupa teks maksimal 255 karakter')
+
+        cfg = self._KONFIG[jenis]
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    f"SELECT id FROM {cfg['tabel_header']} WHERE id=%s",
+                    (referensi_id,),
+                )
+                if cur.fetchone() is None:
+                    raise ValueError('Transaksi referensi tidak ditemukan')
+
+                cur.execute(
+                    f"""SELECT COALESCE(SUM(jumlah), 0) AS qty_transaksi,
+                               COALESCE(MAX(harga_satuan), 0) AS harga_satuan
+                        FROM {cfg['tabel_detail']}
+                        WHERE {cfg['kolom_header_fk']}=%s AND barang_id=%s""",
+                    (referensi_id, barang_id),
+                )
+                row_detail = cur.fetchone()
+                qty_transaksi = int(row_detail['qty_transaksi']) if row_detail else 0
+                if qty_transaksi <= 0:
+                    raise ValueError('Barang tidak ditemukan pada transaksi ini')
+
+                cur.execute(
+                    """SELECT COALESCE(SUM(jumlah), 0) AS sudah_retur
+                       FROM retur
+                       WHERE jenis=%s AND referensi_id=%s AND barang_id=%s
+                       FOR UPDATE""",
+                    (jenis, referensi_id, barang_id),
+                )
+                row_retur = cur.fetchone()
+                sudah_retur = int(row_retur['sudah_retur']) if row_retur else 0
+                maks_retur = qty_transaksi - sudah_retur
+                if jumlah > maks_retur:
+                    raise ValueError(
+                        f'Jumlah retur melebihi sisa item yang dapat diretur (maks: {maks_retur})'
+                    )
+
+                cur.execute(
+                    'SELECT * FROM masterbarang WHERE id=%s FOR UPDATE',
+                    (barang_id,),
+                )
+                barang = cur.fetchone()
+                if barang is None:
+                    raise ValueError('Barang tidak ditemukan')
+
+                stok_sekarang = int(barang['stok'])
+                if jenis == 'penjualan':
+                    stok_baru = stok_sekarang + jumlah
+                else:
+                    if stok_sekarang < jumlah:
+                        raise ValueError(
+                            f"Stok {barang['nama']} tidak mencukupi untuk retur pembelian (tersedia: {stok_sekarang})"
+                        )
+                    stok_baru = stok_sekarang - jumlah
+
+                harga_satuan = int(row_detail['harga_satuan'])
+                nominal_retur = harga_satuan * jumlah
+
+                cur.execute(
+                    'UPDATE masterbarang SET stok=%s WHERE id=%s',
+                    (stok_baru, barang_id),
+                )
+                cur.execute(
+                    """INSERT INTO retur
+                       (jenis, referensi_id, barang_id, user_id, jumlah, nominal_retur, alasan)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+                    (jenis, referensi_id, barang_id, user_id, jumlah, nominal_retur, alasan.strip()),
+                )
+                id_retur = cur.lastrowid
+
+            conn.commit()
+            return {
+                'id': id_retur,
+                'nominal_retur': nominal_retur,
+                'stok_baru': stok_baru,
+            }
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()

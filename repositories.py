@@ -390,7 +390,18 @@ class LaporanRepository:
                     return None
                 cur.execute(q_detail, (id_transaksi,))
                 items = cur.fetchall()
-                return {'header': header, 'items': items}
+                cur.execute(
+                    """SELECT r.*, b.kode_barang, b.nama AS nama_barang,
+                              u.nama_lengkap AS nama_petugas
+                       FROM retur r
+                       JOIN masterbarang b ON b.id = r.barang_id
+                       JOIN users u ON u.id = r.user_id
+                       WHERE r.jenis=%s AND r.referensi_id=%s
+                       ORDER BY r.id DESC""",
+                    (jenis, id_transaksi),
+                )
+                retur_list = cur.fetchall()
+                return {'header': header, 'items': items, 'retur': retur_list}
         finally:
             conn.close()
 

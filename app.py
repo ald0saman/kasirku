@@ -1,5 +1,6 @@
 """Controller Flask. Semua query master/riwayat diserahkan ke repository."""
 from functools import wraps
+import json
 import os
 import secrets
 from urllib.parse import urlparse
@@ -38,7 +39,7 @@ def periksa_csrf():
     if '_csrf_token' not in session:
         session['_csrf_token'] = secrets.token_hex(32)
     if request.method in ('POST', 'PUT', 'PATCH', 'DELETE'):
-        token = request.form.get('_csrf_token', '')
+        token = request.form.get('_csrf_token') or request.headers.get('X-CSRF-Token', '')
         if not secrets.compare_digest(token, session['_csrf_token']):
             abort(400, description='Token formulir tidak valid. Muat ulang halaman.')
 
@@ -337,29 +338,139 @@ def transaksi_page(jenis):
     if jenis not in ('pembelian', 'penjualan'):
         abort(404)
     if request.method == 'POST':
+        payload = request.get_json(silent=True) if request.is_json else None
+        sumber = payload if isinstance(payload, dict) else request.form
         try:
-            hasil = getattr(transaksi, jenis)(
-                int(request.form['orang_id']),
-                int(request.form['barang_id']),
-                int(request.form['jumlah']),
-                int(request.form['bayar']),
-            )
+            orang_id = int(sumber['orang_id'])
+            bayar = int(sumber['bayar'])
+            if isinstance(payload, dict):
+                raw_items = payload.get('items', [])
+            else:
+                raw_items = json.loads(sumber.get('items_json', '[]'))
+            items = [
+                {'barang_id': int(it['barang_id']), 'jumlah': int(it['jumlah'])}
+                for it in raw_items
+            ]
+            metode_bayar = str(sumber.get('metode_bayar', 'Tunai')).strip() or 'Tunai'
+            catatan = str(sumber.get('catatan', '')).strip()
+            user_id = int(session['user_id'])
+
+            if jenis == 'penjualan':
+                diskon_tipe = str(sumber.get('diskon_tipe', 'nominal')).strip() or 'nominal'
+                diskon_nilai = int(sumber.get('diskon_nilai', 0) or 0)
+                ppn_aktif = str(sumber.get('ppn_aktif', '0')).lower() in ('1', 'true', 'on', 'yes')
+                ppn_persen = float(sumber.get('ppn_persen', 11.0 if ppn_aktif else 0.0) or 0.0)
+                if not ppn_aktif and 'ppn_persen' not in sumber:
+                    ppn_persen = 0.0
+                hasil = transaksi.penjualan(
+                    pelanggan_id=orang_id,
+                    items=items,
+                    bayar=bayar,
+                    user_id=user_id,
+                    diskon_tipe=diskon_tipe,
+                    diskon_nilai=diskon_nilai,
+                    ppn_persen=ppn_persen,
+                    metode_bayar=metode_bayar,
+                    shift_id=session.get('shift_id'),
+                    catatan=catatan,
+                )
+            else:
+                diskon_nominal = int(sumber.get('diskon_nominal', 0) or 0)
+                ppn_nominal = int(sumber.get('ppn_nominal', 0) or 0)
+                hasil = transaksi.pembelian(
+                    supplier_id=orang_id,
+                    items=items,
+                    bayar=bayar,
+                    user_id=user_id,
+                    diskon_nominal=diskon_nominal,
+                    ppn_nominal=ppn_nominal,
+                    metode_bayar=metode_bayar,
+                    catatan=catatan,
+                )
+
+            if request.is_json:
+                return jsonify({
+                    'ok': True,
+                    'transaksi': hasil,
+                    'detail_url': url_for('transaksi_detail', jenis=jenis, id_transaksi=hasil['id']),
+                })
             flash(
-                f"Berhasil. Total Rp {hasil['total']:,}, "
-                f"Kembalian Rp {hasil['kembalian']:,}",
+                f"Transaksi {hasil['no_faktur']} berhasil disimpan. "
+                f"Total Rp {hasil['grand_total']:,}, Kembalian Rp {hasil['kembalian']:,}",
                 'success',
             )
-        except (ValueError, IntegrityError, KeyError) as error:
+            return redirect(url_for('transaksi_detail', jenis=jenis, id_transaksi=hasil['id']))
+        except (ValueError, IntegrityError, KeyError, TypeError, json.JSONDecodeError) as error:
+            if request.is_json:
+                return jsonify({'ok': False, 'error': str(error)}), 400
             flash(f'Gagal transaksi: {error}', 'danger')
-        return redirect(url_for('transaksi_page', jenis=jenis))
+            return redirect(url_for('transaksi_page', jenis=jenis))
+
     repo_orang = pelanggan_repo if jenis == 'penjualan' else supplier_repo
+    daftar_barang = [
+        {
+            'id': b['id'],
+            'kode_barang': b['kode_barang'],
+            'nama': b['nama'],
+            'merk': b.get('merk', ''),
+            'harga_beli': int(b['harga_beli']),
+            'harga_jual': int(b['harga_jual']),
+            'stok': int(b['stok']),
+            'stok_min': int(b.get('stok_min', 5)),
+        }
+        for b in barang_repo.semua()
+    ]
     return render_template(
         'transaksi.html',
         jenis=jenis,
         orang=repo_orang.semua(),
-        barang=barang_repo.semua(),
+        barang=daftar_barang,
         riwayat=laporan_repo.riwayat(jenis),
+        ppn_default=11.0,
     )
+
+
+@app.get('/transaksi/<jenis>/<int:id_transaksi>')
+@login_required
+def transaksi_detail(jenis, id_transaksi):
+    if jenis not in ('pembelian', 'penjualan'):
+        abort(404)
+    detail = laporan_repo.detail_transaksi(jenis, id_transaksi)
+    if detail is None:
+        abort(404)
+    return render_template(
+        'transaksi_detail.html',
+        jenis=jenis,
+        header=detail['header'],
+        items=detail['items'],
+        retur_list=detail.get('retur', []),
+    )
+
+
+@app.post('/transaksi/<jenis>/<int:id_transaksi>/retur')
+@login_required
+def retur_transaksi(jenis, id_transaksi):
+    if jenis not in ('pembelian', 'penjualan'):
+        abort(404)
+    try:
+        barang_id = int(request.form['barang_id'])
+        jumlah = int(request.form['jumlah'])
+        alasan = request.form.get('alasan', '').strip()
+        hasil = transaksi.retur_barang(
+            jenis=jenis,
+            referensi_id=id_transaksi,
+            barang_id=barang_id,
+            jumlah=jumlah,
+            user_id=int(session['user_id']),
+            alasan=alasan,
+        )
+        flash(
+            f"Retur berhasil dicatat (Nominal Rp {hasil['nominal_retur']:,}). Stok diperbarui.",
+            'success',
+        )
+    except (ValueError, IntegrityError, KeyError, TypeError) as error:
+        flash(f'Gagal mencatat retur: {error}', 'danger')
+    return redirect(url_for('transaksi_detail', jenis=jenis, id_transaksi=id_transaksi))
 
 
 if __name__ == '__main__':

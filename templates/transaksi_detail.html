@@ -1,0 +1,179 @@
+{% extends 'base.html' %}
+{% import 'components.html' as ui %}
+
+{% block title %}Detail {{ header.no_faktur }} — Kasir OOP Toko{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2">
+                <h1 class="text-xl font-bold text-text-primary font-mono">{{ header.no_faktur }}</h1>
+                {{ ui.badge(jenis|title, 'primary' if jenis == 'penjualan' else 'neutral') }}
+                {{ ui.badge(header.metode_bayar, 'success') }}
+            </div>
+            <p class="text-sm text-text-secondary mt-0.5">Tanggal: {{ header.tanggal }} · Kasir: {{ header.nama_kasir }}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <a href="{{ url_for('transaksi_page', jenis=jenis) }}" class="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 rounded-md text-sm font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">
+                Kembali ke Kasir
+            </a>
+            <button type="button" data-modal-open="modal-retur" class="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 rounded-md text-sm font-semibold bg-primary-600 text-white hover:bg-primary-700">
+                <i data-lucide="rotate-ccw" class="w-4 h-4" aria-hidden="true"></i>
+                <span>Catat Retur</span>
+            </button>
+        </div>
+    </div>
+
+    {# Info Pihak & Catatan #}
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-surface border border-border rounded-lg p-4 space-y-1">
+            <p class="text-xs font-semibold uppercase text-text-secondary">{{ 'Pelanggan' if jenis == 'penjualan' else 'Supplier' }}</p>
+            <p class="text-sm font-bold text-text-primary">{{ header.nama_orang }}</p>
+            <p class="text-xs text-text-secondary">{{ header.telepon_orang or '-' }} · {{ header.alamat_orang or '-' }}</p>
+        </div>
+        <div class="bg-surface border border-border rounded-lg p-4 space-y-1">
+            <p class="text-xs font-semibold uppercase text-text-secondary">Catatan Transaksi</p>
+            <p class="text-sm text-text-primary">{{ header.catatan or 'Tidak ada catatan.' }}</p>
+        </div>
+    </div>
+
+    {# Tabel Item Transaksi #}
+    <div class="bg-surface border border-border rounded-lg shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-border">
+            <h2 class="text-base font-bold text-text-primary">Rincian Item</h2>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+                <thead class="bg-neutral-50 border-b border-border text-xs font-semibold uppercase text-text-secondary">
+                    <tr>
+                        <th class="px-4 py-3">Kode</th>
+                        <th class="px-4 py-3">Nama Barang</th>
+                        <th class="px-4 py-3 text-right">Qty</th>
+                        <th class="px-4 py-3 text-right">Harga Satuan</th>
+                        <th class="px-4 py-3 text-right">Subtotal</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-border">
+                    {% for item in items %}
+                    <tr>
+                        <td class="px-4 py-3 font-mono text-xs font-semibold text-primary-600">{{ item.kode_barang }}</td>
+                        <td class="px-4 py-3 font-medium text-text-primary">{{ item.nama_barang }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums">{{ item.jumlah }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums">Rp {{ "{:,}".format(item.harga_satuan) }}</td>
+                        <td class="px-4 py-3 text-right font-semibold tabular-nums">Rp {{ "{:,}".format(item.subtotal) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="p-4 bg-neutral-50 border-t border-border flex flex-col items-end space-y-1 text-sm">
+            <div class="w-full max-w-xs flex justify-between">
+                <span class="text-text-secondary">Subtotal</span>
+                <span class="tabular-nums">Rp {{ "{:,}".format(header.subtotal) }}</span>
+            </div>
+            <div class="w-full max-w-xs flex justify-between">
+                <span class="text-text-secondary">Diskon</span>
+                <span class="tabular-nums text-error">- Rp {{ "{:,}".format(header.diskon_nominal) }}</span>
+            </div>
+            <div class="w-full max-w-xs flex justify-between">
+                <span class="text-text-secondary">PPN</span>
+                <span class="tabular-nums">Rp {{ "{:,}".format(header.ppn_nominal) }}</span>
+            </div>
+            <div class="w-full max-w-xs flex justify-between pt-1 border-t border-border font-bold text-base">
+                <span>Grand Total</span>
+                <span class="tabular-nums text-primary-600">Rp {{ "{:,}".format(header.grand_total) }}</span>
+            </div>
+            <div class="w-full max-w-xs flex justify-between text-xs text-text-secondary">
+                <span>Bayar ({{ header.metode_bayar }})</span>
+                <span class="tabular-nums">Rp {{ "{:,}".format(header.bayar) }}</span>
+            </div>
+            <div class="w-full max-w-xs flex justify-between text-xs text-text-secondary">
+                <span>Kembalian</span>
+                <span class="tabular-nums">Rp {{ "{:,}".format(header.kembalian) }}</span>
+            </div>
+        </div>
+    </div>
+
+    {# Riwayat Retur #}
+    <div class="bg-surface border border-border rounded-lg shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-border">
+            <h2 class="text-base font-bold text-text-primary">Riwayat Retur Barang</h2>
+        </div>
+        {% if retur_list %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+                <thead class="bg-neutral-50 border-b border-border text-xs font-semibold uppercase text-text-secondary">
+                    <tr>
+                        <th class="px-4 py-3">Tanggal</th>
+                        <th class="px-4 py-3">Barang</th>
+                        <th class="px-4 py-3 text-right">Qty Retur</th>
+                        <th class="px-4 py-3 text-right">Nominal Retur</th>
+                        <th class="px-4 py-3">Alasan</th>
+                        <th class="px-4 py-3">Petugas</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-border">
+                    {% for r in retur_list %}
+                    <tr>
+                        <td class="px-4 py-3 text-text-secondary tabular-nums">{{ r.tanggal }}</td>
+                        <td class="px-4 py-3 font-medium text-text-primary">{{ r.kode_barang }} - {{ r.nama_barang }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums">{{ r.jumlah }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums font-semibold">Rp {{ "{:,}".format(r.nominal_retur) }}</td>
+                        <td class="px-4 py-3 text-text-secondary">{{ r.alasan or '-' }}</td>
+                        <td class="px-4 py-3 text-text-secondary">{{ r.nama_petugas }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-4">
+            {{ ui.empty_state('Belum ada retur', 'Belum ada barang yang diretur pada transaksi ini.', icon='rotate-ccw') }}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{# Modal Catat Retur per Item #}
+{% call ui.modal('modal-retur', 'Catat Retur Barang', padded=False) %}
+    <form action="{{ url_for('retur_transaksi', jenis=jenis, id_transaksi=header.id) }}" method="post">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <div class="p-5 space-y-4">
+            <div>
+                <label for="retur-barang-id" class="block text-sm font-medium text-text-primary mb-1">Pilih Barang</label>
+                <select id="retur-barang-id" name="barang_id" required class="w-full min-h-[40px] px-3 rounded-md border border-neutral-300 bg-surface text-sm focus:border-primary-600 focus:outline-none">
+                    {% for item in items %}
+                    <option value="{{ item.barang_id }}">{{ item.kode_barang }} - {{ item.nama_barang }} (Qty: {{ item.jumlah }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label for="retur-jumlah" class="block text-sm font-medium text-text-primary mb-1">Jumlah Retur</label>
+                <input id="retur-jumlah" type="number" name="jumlah" min="1" value="1" required class="w-full min-h-[40px] px-3 rounded-md border border-neutral-300 text-sm tabular-nums focus:border-primary-600 focus:outline-none">
+            </div>
+            <div>
+                <label for="retur-alasan" class="block text-sm font-medium text-text-primary mb-1">Alasan Retur</label>
+                <input id="retur-alasan" type="text" name="alasan" maxlength="255" placeholder="Misal: barang rusak / salah ukuran" class="w-full min-h-[40px] px-3 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
+            </div>
+        </div>
+        <div class="px-5 py-4 border-t border-border flex justify-end gap-2">
+            <button type="button" data-modal-close="modal-retur" class="min-h-[40px] px-4 rounded-md text-sm font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">Batal</button>
+            <button type="submit" class="min-h-[40px] px-4 rounded-md text-sm font-semibold bg-primary-600 text-white hover:bg-primary-700">Simpan Retur</button>
+        </div>
+    </form>
+{% endcall %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    (function () {
+        document.querySelectorAll('[data-modal-open]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var target = document.getElementById(btn.getAttribute('data-modal-open'));
+                if (target) target.classList.remove('hidden');
+            });
+        });
+    })();
+</script>
+{% endblock %}
