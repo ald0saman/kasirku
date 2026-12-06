@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% block title %}Manajemen Pengguna — Kasir OOP Toko{% endblock %}
+{% block content %}
+<h1>Manajemen Pengguna</h1>
+<form method="post" action="{{ url_for('users_page') }}">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <div>
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" required>
+    </div>
+    <div>
+        <label for="nama_lengkap">Nama Lengkap</label>
+        <input id="nama_lengkap" name="nama_lengkap" type="text" required>
+    </div>
+    <div>
+        <label for="role">Role</label>
+        <select id="role" name="role">
+            <option value="kasir">Kasir</option>
+            <option value="admin">Admin</option>
+        </select>
+    </div>
+    <div>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" required minlength="6">
+    </div>
+    <button type="submit">Tambah Pengguna</button>
+</form>
+
+<table>
+    <thead>
+        <tr>
+            <th>Username</th>
+            <th>Nama Lengkap</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Aksi</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for u in users %}
+        <tr>
+            <td>{{ u.username }}</td>
+            <td>{{ u.nama_lengkap }}</td>
+            <td>{{ u.role }}</td>
+            <td>{{ 'Aktif' if u.is_active else 'Nonaktif' }}</td>
+            <td>
+                <form method="post" action="{{ url_for('status_user', id_user=u.id) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="is_active" value="{{ '0' if u.is_active else '1' }}">
+                    <button type="submit">{{ 'Nonaktifkan' if u.is_active else 'Aktifkan' }}</button>
+                </form>
+            </td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="5">Belum ada pengguna.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

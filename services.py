@@ -1,5 +1,51 @@
-"""Service layer untuk logika transaksi pembelian dan penjualan."""
+"""Service layer untuk logika autentikasi dan transaksi pembelian/penjualan."""
+from werkzeug.security import check_password_hash, generate_password_hash
 from database import Database
+from models import User
+from repositories import UserRepository
+
+
+class AuthService:
+    """Menangani autentikasi pengguna dan manajemen akun dengan hashing aman."""
+
+    def __init__(self, user_repo: UserRepository):
+        self.user_repo = user_repo
+
+    def autentikasi(self, username: str, password: str) -> dict:
+        """Validasi kredensial login dan kembalikan profil user tanpa password_hash."""
+        username_bersih = username.strip() if isinstance(username, str) else ''
+        if not username_bersih or not isinstance(password, str) or not password:
+            raise ValueError('Username dan password wajib diisi')
+
+        user = self.user_repo.cari_by_username(username_bersih)
+        if user is None or not check_password_hash(user['password_hash'], password):
+            raise ValueError('Username atau password salah. Periksa kembali akun Anda.')
+        if not bool(user['is_active']):
+            raise ValueError('Akun pengguna sedang nonaktif. Hubungi Admin.')
+
+        return {
+            'id': user['id'],
+            'username': user['username'],
+            'nama_lengkap': user['nama_lengkap'],
+            'role': user['role'],
+            'is_active': bool(user['is_active']),
+        }
+
+    def buat_user(self, user: User, password: str) -> int:
+        """Validasi password baru, hash dengan pbkdf2:sha256, dan simpan user."""
+        if not isinstance(password, str) or len(password) < 6:
+            raise ValueError('Password minimal 6 karakter')
+        password_hash = generate_password_hash(password, method='pbkdf2:sha256')
+        return self.user_repo.simpan(user, password_hash)
+
+    def ubah_user(self, id_user: int, user: User, password_baru: str | None = None) -> None:
+        """Perbarui data user dan opsional password baru jika diisi."""
+        password_hash = None
+        if password_baru:
+            if not isinstance(password_baru, str) or len(password_baru) < 6:
+                raise ValueError('Password baru minimal 6 karakter')
+            password_hash = generate_password_hash(password_baru, method='pbkdf2:sha256')
+        self.user_repo.ubah(id_user, user, password_hash)
 
 
 class TransaksiService:

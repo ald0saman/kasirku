@@ -1,6 +1,6 @@
 """Semua akses baca/tulis master data disimpan dalam repository, bukan route Flask."""
 from database import Database
-from models import Barang, Pelanggan, Supplier
+from models import Barang, Pelanggan, Supplier, User
 
 
 class BarangRepository:
@@ -288,5 +288,132 @@ class LaporanRepository:
             with conn.cursor() as cur:
                 cur.execute(query)
                 return cur.fetchall()
+        finally:
+            conn.close()
+
+
+class UserRepository:
+    """Repository untuk manajemen data akun pengguna (users)."""
+
+    def __init__(self, db: Database):
+        self.db = db
+
+    def semua(self):
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """SELECT id, username, nama_lengkap, role, is_active, created_at
+                       FROM users ORDER BY id DESC"""
+                )
+                return cur.fetchall()
+        finally:
+            conn.close()
+
+    def cari(self, id_user: int):
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """SELECT id, username, nama_lengkap, role, is_active, created_at
+                       FROM users WHERE id=%s""",
+                    (id_user,),
+                )
+                return cur.fetchone()
+        finally:
+            conn.close()
+
+    def cari_by_username(self, username: str):
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """SELECT id, username, password_hash, nama_lengkap, role, is_active
+                       FROM users WHERE username=%s""",
+                    (username,),
+                )
+                return cur.fetchone()
+        finally:
+            conn.close()
+
+    def simpan(self, user: User, password_hash: str) -> int:
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """INSERT INTO users
+                       (username, password_hash, nama_lengkap, role, is_active)
+                       VALUES (%s, %s, %s, %s, %s)""",
+                    (
+                        user.username,
+                        password_hash,
+                        user.nama_lengkap,
+                        user.role,
+                        1 if user.is_active else 0,
+                    ),
+                )
+                id_baru = cur.lastrowid
+            conn.commit()
+            return id_baru
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    def ubah(self, id_user: int, user: User, password_hash: str | None = None) -> None:
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                if password_hash is not None:
+                    cur.execute(
+                        """UPDATE users
+                           SET username=%s, nama_lengkap=%s, role=%s, is_active=%s, password_hash=%s
+                           WHERE id=%s""",
+                        (
+                            user.username,
+                            user.nama_lengkap,
+                            user.role,
+                            1 if user.is_active else 0,
+                            password_hash,
+                            id_user,
+                        ),
+                    )
+                else:
+                    cur.execute(
+                        """UPDATE users
+                           SET username=%s, nama_lengkap=%s, role=%s, is_active=%s
+                           WHERE id=%s""",
+                        (
+                            user.username,
+                            user.nama_lengkap,
+                            user.role,
+                            1 if user.is_active else 0,
+                            id_user,
+                        ),
+                    )
+                if cur.rowcount == 0:
+                    raise ValueError('Pengguna tidak ditemukan')
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    def set_aktif(self, id_user: int, is_active: bool) -> None:
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    'UPDATE users SET is_active=%s WHERE id=%s',
+                    (1 if is_active else 0, id_user),
+                )
+                if cur.rowcount == 0:
+                    raise ValueError('Pengguna tidak ditemukan')
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
         finally:
             conn.close()
