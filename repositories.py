@@ -250,30 +250,36 @@ class LaporanRepository:
 
                 cur.execute(
                     """SELECT COUNT(*) AS total_penjualan,
-                              COALESCE(SUM(total), 0) AS omzet_penjualan
+                              COALESCE(SUM(grand_total), 0) AS omzet_penjualan
                        FROM penjualan"""
                 )
                 stat_penjualan = cur.fetchone()
 
                 cur.execute(
                     """SELECT COUNT(*) AS total_pembelian,
-                              COALESCE(SUM(total), 0) AS total_belanja
+                              COALESCE(SUM(grand_total), 0) AS total_belanja
                        FROM pembelian"""
                 )
                 stat_pembelian = cur.fetchone()
 
                 cur.execute(
-                    """SELECT 'penjualan' AS jenis, p.id, p.tanggal, b.nama AS nama_barang,
-                              pl.nama AS nama_orang, p.jumlah, p.total
+                    """SELECT 'penjualan' AS jenis, p.id, p.no_faktur, p.tanggal,
+                              pl.nama AS nama_orang,
+                              COALESCE(SUM(pd.jumlah), 0) AS jumlah,
+                              p.grand_total AS total
                        FROM penjualan p
-                       JOIN masterbarang b ON b.id = p.barang_id
                        JOIN masterpelanggan pl ON pl.id = p.pelanggan_id
+                       LEFT JOIN penjualan_detail pd ON pd.penjualan_id = p.id
+                       GROUP BY p.id, p.no_faktur, p.tanggal, pl.nama, p.grand_total
                        UNION ALL
-                       SELECT 'pembelian' AS jenis, pb.id, pb.tanggal, b.nama AS nama_barang,
-                              s.nama AS nama_orang, pb.jumlah, pb.total
+                       SELECT 'pembelian' AS jenis, pb.id, pb.no_faktur, pb.tanggal,
+                              s.nama AS nama_orang,
+                              COALESCE(SUM(pbd.jumlah), 0) AS jumlah,
+                              pb.grand_total AS total
                        FROM pembelian pb
-                       JOIN masterbarang b ON b.id = pb.barang_id
                        JOIN mastersupplier s ON s.id = pb.supplier_id
+                       LEFT JOIN pembelian_detail pbd ON pbd.pembelian_id = pb.id
+                       GROUP BY pb.id, pb.no_faktur, pb.tanggal, s.nama, pb.grand_total
                        ORDER BY tanggal DESC, id DESC
                        LIMIT 10"""
                 )
@@ -297,22 +303,34 @@ class LaporanRepository:
     def riwayat(self, jenis: str):
         if jenis == 'penjualan':
             query = """
-                SELECT p.id, p.tanggal, b.kode_barang, b.nama AS nama_barang,
-                       pl.nama AS nama_orang, p.jumlah, p.harga_satuan,
-                       p.total, p.bayar, p.kembalian
+                SELECT p.id, p.no_faktur, p.tanggal, pl.nama AS nama_orang,
+                       u.nama_lengkap AS nama_kasir,
+                       COALESCE(SUM(pd.jumlah), 0) AS total_item,
+                       p.subtotal, p.diskon_nominal, p.ppn_nominal,
+                       p.grand_total, p.metode_bayar, p.bayar, p.kembalian
                 FROM penjualan p
-                JOIN masterbarang b ON b.id = p.barang_id
                 JOIN masterpelanggan pl ON pl.id = p.pelanggan_id
+                JOIN users u ON u.id = p.user_id
+                LEFT JOIN penjualan_detail pd ON pd.penjualan_id = p.id
+                GROUP BY p.id, p.no_faktur, p.tanggal, pl.nama, u.nama_lengkap,
+                         p.subtotal, p.diskon_nominal, p.ppn_nominal,
+                         p.grand_total, p.metode_bayar, p.bayar, p.kembalian
                 ORDER BY p.id DESC
             """
         elif jenis == 'pembelian':
             query = """
-                SELECT pb.id, pb.tanggal, b.kode_barang, b.nama AS nama_barang,
-                       s.nama AS nama_orang, pb.jumlah, pb.harga_satuan,
-                       pb.total, pb.bayar, pb.kembalian
+                SELECT pb.id, pb.no_faktur, pb.tanggal, s.nama AS nama_orang,
+                       u.nama_lengkap AS nama_kasir,
+                       COALESCE(SUM(pbd.jumlah), 0) AS total_item,
+                       pb.subtotal, pb.diskon_nominal, pb.ppn_nominal,
+                       pb.grand_total, pb.metode_bayar, pb.bayar, pb.kembalian
                 FROM pembelian pb
-                JOIN masterbarang b ON b.id = pb.barang_id
                 JOIN mastersupplier s ON s.id = pb.supplier_id
+                JOIN users u ON u.id = pb.user_id
+                LEFT JOIN pembelian_detail pbd ON pbd.pembelian_id = pb.id
+                GROUP BY pb.id, pb.no_faktur, pb.tanggal, s.nama, u.nama_lengkap,
+                         pb.subtotal, pb.diskon_nominal, pb.ppn_nominal,
+                         pb.grand_total, pb.metode_bayar, pb.bayar, pb.kembalian
                 ORDER BY pb.id DESC
             """
         else:
@@ -323,6 +341,56 @@ class LaporanRepository:
             with conn.cursor() as cur:
                 cur.execute(query)
                 return cur.fetchall()
+        finally:
+            conn.close()
+
+    def detail_transaksi(self, jenis: str, id_transaksi: int) -> dict | None:
+        """Ambil header dan daftar detail item untuk satu transaksi penjualan/pembelian."""
+        if jenis == 'penjualan':
+            q_header = """
+                SELECT p.*, pl.nama AS nama_orang, pl.telepon AS telepon_orang,
+                       pl.alamat AS alamat_orang, u.nama_lengkap AS nama_kasir
+                FROM penjualan p
+                JOIN masterpelanggan pl ON pl.id = p.pelanggan_id
+                JOIN users u ON u.id = p.user_id
+                WHERE p.id=%s
+            """
+            q_detail = """
+                SELECT pd.*, b.kode_barang, b.nama AS nama_barang, b.merk
+                FROM penjualan_detail pd
+                JOIN masterbarang b ON b.id = pd.barang_id
+                WHERE pd.penjualan_id=%s
+                ORDER BY pd.id ASC
+            """
+        elif jenis == 'pembelian':
+            q_header = """
+                SELECT pb.*, s.nama AS nama_orang, s.telepon AS telepon_orang,
+                       s.alamat AS alamat_orang, u.nama_lengkap AS nama_kasir
+                FROM pembelian pb
+                JOIN mastersupplier s ON s.id = pb.supplier_id
+                JOIN users u ON u.id = pb.user_id
+                WHERE pb.id=%s
+            """
+            q_detail = """
+                SELECT pbd.*, b.kode_barang, b.nama AS nama_barang, b.merk
+                FROM pembelian_detail pbd
+                JOIN masterbarang b ON b.id = pbd.barang_id
+                WHERE pbd.pembelian_id=%s
+                ORDER BY pbd.id ASC
+            """
+        else:
+            raise ValueError('Jenis transaksi tidak valid')
+
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(q_header, (id_transaksi,))
+                header = cur.fetchone()
+                if header is None:
+                    return None
+                cur.execute(q_detail, (id_transaksi,))
+                items = cur.fetchall()
+                return {'header': header, 'items': items}
         finally:
             conn.close()
 

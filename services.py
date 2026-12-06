@@ -1,8 +1,12 @@
 """Service layer untuk logika autentikasi dan transaksi pembelian/penjualan."""
+from datetime import datetime
 from werkzeug.security import check_password_hash, generate_password_hash
 from database import Database
-from models import User
+from models import ItemKeranjang, User
 from repositories import UserRepository
+
+METODE_BAYAR = ('Tunai', 'QRIS', 'Transfer', 'Debit')
+DISKON_TIPE = ('nominal', 'persen')
 
 
 class AuthService:
@@ -49,20 +53,26 @@ class AuthService:
 
 
 class TransaksiService:
-    """Menangani transaksi atomik: validasi, update stok, dan pencatatan riwayat."""
+    """Menangani transaksi atomik multi-item: validasi, penguncian stok, dan header-detail."""
 
     _KONFIG = {
         'penjualan': {
+            'prefix': 'INV',
             'tabel_orang': 'masterpelanggan',
             'label_orang': 'Pelanggan',
-            'tabel_transaksi': 'penjualan',
+            'tabel_header': 'penjualan',
+            'tabel_detail': 'penjualan_detail',
+            'kolom_header_fk': 'penjualan_id',
             'kolom_orang': 'pelanggan_id',
             'kolom_harga': 'harga_jual',
         },
         'pembelian': {
+            'prefix': 'PO',
             'tabel_orang': 'mastersupplier',
             'label_orang': 'Supplier',
-            'tabel_transaksi': 'pembelian',
+            'tabel_header': 'pembelian',
+            'tabel_detail': 'pembelian_detail',
+            'kolom_header_fk': 'pembelian_id',
             'kolom_orang': 'supplier_id',
             'kolom_harga': 'harga_beli',
         },
@@ -71,20 +81,167 @@ class TransaksiService:
     def __init__(self, db: Database):
         self.db = db
 
-    def penjualan(self, pelanggan_id: int, barang_id: int, jumlah: int, bayar: int) -> dict:
-        """Catat transaksi penjualan dan kurangi stok barang."""
-        return self._proses('penjualan', pelanggan_id, barang_id, jumlah, bayar)
+    def penjualan(
+        self,
+        pelanggan_id: int,
+        items: list,
+        bayar: int,
+        user_id: int,
+        diskon_tipe: str = 'nominal',
+        diskon_nilai: int = 0,
+        ppn_persen: float = 0.0,
+        metode_bayar: str = 'Tunai',
+        shift_id: int | None = None,
+        catatan: str = '',
+    ) -> dict:
+        """Catat transaksi penjualan multi-item dan kurangi stok barang secara atomik."""
+        return self._proses(
+            jenis='penjualan',
+            orang_id=pelanggan_id,
+            items=items,
+            bayar=bayar,
+            user_id=user_id,
+            diskon_tipe=diskon_tipe,
+            diskon_nilai=diskon_nilai,
+            ppn_persen=ppn_persen,
+            metode_bayar=metode_bayar,
+            shift_id=shift_id,
+            catatan=catatan,
+        )
 
-    def pembelian(self, supplier_id: int, barang_id: int, jumlah: int, bayar: int) -> dict:
-        """Catat transaksi pembelian dan tambah stok barang."""
-        return self._proses('pembelian', supplier_id, barang_id, jumlah, bayar)
+    def pembelian(
+        self,
+        supplier_id: int,
+        items: list,
+        bayar: int,
+        user_id: int,
+        diskon_nominal: int = 0,
+        ppn_nominal: int = 0,
+        metode_bayar: str = 'Tunai',
+        catatan: str = '',
+    ) -> dict:
+        """Catat transaksi pembelian multi-item dan tambah stok barang secara atomik."""
+        return self._proses(
+            jenis='pembelian',
+            orang_id=supplier_id,
+            items=items,
+            bayar=bayar,
+            user_id=user_id,
+            diskon_tipe='nominal',
+            diskon_nilai=diskon_nominal,
+            ppn_persen=0.0,
+            ppn_nominal_tetap=ppn_nominal,
+            metode_bayar=metode_bayar,
+            shift_id=None,
+            catatan=catatan,
+        )
 
-    def _proses(self, jenis: str, orang_id: int, barang_id: int, jumlah: int, bayar: int) -> dict:
-        if jumlah <= 0:
-            raise ValueError('Jumlah barang harus lebih dari 0')
-        if bayar < 0:
-            raise ValueError('Nominal bayar tidak boleh negatif')
+    @staticmethod
+    def _agregasi_items(items: list) -> dict[int, int]:
+        """Validasi daftar item dan gabungkan jumlah berdasarkan barang_id."""
+        if not isinstance(items, list) or not items:
+            raise ValueError('Keranjang tidak boleh kosong')
+        qty_map: dict[int, int] = {}
+        for item in items:
+            if isinstance(item, ItemKeranjang):
+                barang_id = item.barang_id
+                jumlah = item.jumlah
+            elif isinstance(item, dict):
+                barang_id = item.get('barang_id')
+                jumlah = item.get('jumlah')
+            else:
+                raise ValueError('Format item keranjang tidak valid')
+            if type(barang_id) is not int or barang_id <= 0:
+                raise ValueError('ID barang tidak valid')
+            if type(jumlah) is not int or jumlah <= 0:
+                raise ValueError('Jumlah barang harus bilangan bulat lebih dari 0')
+            qty_map[barang_id] = qty_map.get(barang_id, 0) + jumlah
+        return qty_map
 
+    @staticmethod
+    def _hitung_ringkasan(
+        subtotal: int,
+        diskon_tipe: str,
+        diskon_nilai: int,
+        ppn_persen: float,
+        ppn_nominal_tetap: int | None,
+        bayar: int,
+    ) -> tuple[int, int, int]:
+        """Hitung diskon, PPN, grand total, dan kembalian di server."""
+        if diskon_tipe not in DISKON_TIPE:
+            raise ValueError('Tipe diskon harus nominal atau persen')
+        if type(diskon_nilai) is not int or diskon_nilai < 0:
+            raise ValueError('Nilai diskon harus bilangan bulat tidak negatif')
+        if diskon_tipe == 'persen':
+            if diskon_nilai > 100:
+                raise ValueError('Diskon persen maksimal 100%')
+            diskon_nominal = (subtotal * diskon_nilai) // 100
+        else:
+            if diskon_nilai > subtotal:
+                raise ValueError('Diskon nominal tidak boleh melebihi subtotal')
+            diskon_nominal = diskon_nilai
+
+        dpp = subtotal - diskon_nominal
+        if ppn_nominal_tetap is not None:
+            if type(ppn_nominal_tetap) is not int or ppn_nominal_tetap < 0:
+                raise ValueError('PPN nominal tidak boleh negatif')
+            ppn_nominal = ppn_nominal_tetap
+        else:
+            if type(ppn_persen) not in (int, float) or ppn_persen < 0 or ppn_persen > 100:
+                raise ValueError('Tarif PPN harus antara 0 dan 100')
+            ppn_nominal = round(dpp * ppn_persen / 100)
+
+        grand_total = dpp + ppn_nominal
+        if type(bayar) is not int or bayar < 0:
+            raise ValueError('Nominal bayar harus bilangan bulat tidak negatif')
+        if bayar < grand_total:
+            kurang = grand_total - bayar
+            raise ValueError(f'Pembayaran kurang Rp {kurang:,} dari total.')
+        return diskon_nominal, ppn_nominal, grand_total
+
+    @staticmethod
+    def _generate_no_faktur(cur, prefix: str, tabel_header: str) -> str:
+        """Generate nomor faktur unik berurutan per hari: PREFIX-YYYYMMDD-XXXX."""
+        tanggal_str = datetime.now().strftime('%Y%m%d')
+        awalan = f'{prefix}-{tanggal_str}-'
+        cur.execute(
+            f'SELECT no_faktur FROM {tabel_header} WHERE no_faktur LIKE %s ORDER BY id DESC LIMIT 1 FOR UPDATE',
+            (f'{awalan}%',),
+        )
+        terakhir = cur.fetchone()
+        urutan = 1
+        if terakhir and terakhir.get('no_faktur'):
+            try:
+                urutan = int(str(terakhir['no_faktur']).rsplit('-', 1)[-1]) + 1
+            except ValueError:
+                urutan = 1
+        return f'{awalan}{urutan:04d}'
+
+    def _proses(
+        self,
+        jenis: str,
+        orang_id: int,
+        items: list,
+        bayar: int,
+        user_id: int,
+        diskon_tipe: str,
+        diskon_nilai: int,
+        ppn_persen: float,
+        metode_bayar: str,
+        shift_id: int | None,
+        catatan: str,
+        ppn_nominal_tetap: int | None = None,
+    ) -> dict:
+        if jenis not in self._KONFIG:
+            raise ValueError('Jenis transaksi tidak valid')
+        if metode_bayar not in METODE_BAYAR:
+            raise ValueError('Metode bayar tidak valid')
+        if type(user_id) is not int or user_id <= 0:
+            raise ValueError('ID pengguna tidak valid')
+        if type(catatan) is not str or len(catatan) > 255:
+            raise ValueError('Catatan harus berupa teks maksimal 255 karakter')
+
+        qty_map = self._agregasi_items(items)
         cfg = self._KONFIG[jenis]
         conn = self.db.connect()
         try:
@@ -96,42 +253,123 @@ class TransaksiService:
                 if cur.fetchone() is None:
                     raise ValueError(f"{cfg['label_orang']} tidak ditemukan")
 
-                cur.execute(
-                    'SELECT * FROM masterbarang WHERE id=%s FOR UPDATE',
-                    (barang_id,),
-                )
-                barang = cur.fetchone()
-                if barang is None:
-                    raise ValueError('Barang tidak ditemukan')
+                detail_siap = []
+                subtotal = 0
+                # Kunci baris barang urut barang_id untuk mencegah deadlock
+                for barang_id in sorted(qty_map.keys()):
+                    jumlah = qty_map[barang_id]
+                    cur.execute(
+                        'SELECT * FROM masterbarang WHERE id=%s FOR UPDATE',
+                        (barang_id,),
+                    )
+                    barang = cur.fetchone()
+                    if barang is None:
+                        raise ValueError(f'Barang ID {barang_id} tidak ditemukan')
 
-                stok_sekarang = int(barang['stok'])
+                    stok_sekarang = int(barang['stok'])
+                    if jenis == 'penjualan':
+                        if stok_sekarang < jumlah:
+                            raise ValueError(
+                                f"Stok {barang['nama']} tidak mencukupi (tersedia: {stok_sekarang})"
+                            )
+                        stok_baru = stok_sekarang - jumlah
+                    else:
+                        stok_baru = stok_sekarang + jumlah
+
+                    harga_satuan = int(barang[cfg['kolom_harga']])
+                    harga_beli = int(barang['harga_beli'])
+                    subtotal_item = harga_satuan * jumlah
+                    subtotal += subtotal_item
+                    detail_siap.append({
+                        'barang_id': barang_id,
+                        'jumlah': jumlah,
+                        'harga_beli': harga_beli,
+                        'harga_satuan': harga_satuan,
+                        'subtotal': subtotal_item,
+                        'stok_baru': stok_baru,
+                    })
+
+                diskon_nominal, ppn_nominal, grand_total = self._hitung_ringkasan(
+                    subtotal=subtotal,
+                    diskon_tipe=diskon_tipe,
+                    diskon_nilai=diskon_nilai,
+                    ppn_persen=ppn_persen,
+                    ppn_nominal_tetap=ppn_nominal_tetap,
+                    bayar=bayar,
+                )
+                kembalian = bayar - grand_total
+                no_faktur = self._generate_no_faktur(cur, cfg['prefix'], cfg['tabel_header'])
+
                 if jenis == 'penjualan':
-                    if stok_sekarang < jumlah:
-                        raise ValueError(f'Stok tidak mencukupi (tersedia: {stok_sekarang})')
-                    stok_baru = stok_sekarang - jumlah
+                    cur.execute(
+                        """INSERT INTO penjualan
+                           (no_faktur, pelanggan_id, user_id, shift_id, subtotal,
+                            diskon_tipe, diskon_nilai, diskon_nominal,
+                            ppn_persen, ppn_nominal, grand_total,
+                            metode_bayar, bayar, kembalian, catatan)
+                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                        (
+                            no_faktur, orang_id, user_id, shift_id, subtotal,
+                            diskon_tipe, diskon_nilai, diskon_nominal,
+                            ppn_persen, ppn_nominal, grand_total,
+                            metode_bayar, bayar, kembalian, catatan,
+                        ),
+                    )
                 else:
-                    stok_baru = stok_sekarang + jumlah
+                    cur.execute(
+                        """INSERT INTO pembelian
+                           (no_faktur, supplier_id, user_id, subtotal,
+                            diskon_nominal, ppn_nominal, grand_total,
+                            metode_bayar, bayar, kembalian, catatan)
+                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                        (
+                            no_faktur, orang_id, user_id, subtotal,
+                            diskon_nominal, ppn_nominal, grand_total,
+                            metode_bayar, bayar, kembalian, catatan,
+                        ),
+                    )
+                id_header = cur.lastrowid
 
-                harga_satuan = int(barang[cfg['kolom_harga']])
-                total = harga_satuan * jumlah
-                if bayar < total:
-                    raise ValueError(f'Pembayaran kurang dari total (Rp {total:,})')
-                kembalian = bayar - total
+                for d in detail_siap:
+                    if jenis == 'penjualan':
+                        cur.execute(
+                            """INSERT INTO penjualan_detail
+                               (penjualan_id, barang_id, jumlah, harga_beli, harga_satuan, subtotal)
+                               VALUES (%s, %s, %s, %s, %s, %s)""",
+                            (id_header, d['barang_id'], d['jumlah'], d['harga_beli'], d['harga_satuan'], d['subtotal']),
+                        )
+                    else:
+                        cur.execute(
+                            """INSERT INTO pembelian_detail
+                               (pembelian_id, barang_id, jumlah, harga_satuan, subtotal)
+                               VALUES (%s, %s, %s, %s, %s)""",
+                            (id_header, d['barang_id'], d['jumlah'], d['harga_satuan'], d['subtotal']),
+                        )
+                    cur.execute(
+                        'UPDATE masterbarang SET stok=%s WHERE id=%s',
+                        (d['stok_baru'], d['barang_id']),
+                    )
 
-                cur.execute(
-                    'UPDATE masterbarang SET stok=%s WHERE id=%s',
-                    (stok_baru, barang_id),
-                )
-                cur.execute(
-                    f"""INSERT INTO {cfg['tabel_transaksi']}
-                        ({cfg['kolom_orang']}, barang_id, jumlah, harga_satuan, total, bayar, kembalian)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s)""",
-                    (orang_id, barang_id, jumlah, harga_satuan, total, bayar, kembalian),
-                )
-                id_baru = cur.lastrowid
+                if jenis == 'penjualan' and shift_id is not None and metode_bayar == 'Tunai':
+                    cur.execute(
+                        'UPDATE shift_kasir SET total_penjualan_tunai = total_penjualan_tunai + %s WHERE id=%s',
+                        (grand_total, shift_id),
+                    )
 
             conn.commit()
-            return {'id': id_baru, 'total': total, 'kembalian': kembalian}
+            return {
+                'id': id_header,
+                'no_faktur': no_faktur,
+                'subtotal': subtotal,
+                'diskon_nominal': diskon_nominal,
+                'ppn_nominal': ppn_nominal,
+                'grand_total': grand_total,
+                'total': grand_total,
+                'bayar': bayar,
+                'kembalian': kembalian,
+                'metode_bayar': metode_bayar,
+                'items': detail_siap,
+            }
         except Exception:
             conn.rollback()
             raise
