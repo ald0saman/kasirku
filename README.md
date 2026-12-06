@@ -59,6 +59,3 @@ pos_oop/
 ```bash
 .venv/bin/python -m pytest -v
 ```
-
-## Author
-- **Aldo Saman**
