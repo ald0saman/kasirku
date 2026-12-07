@@ -72,8 +72,8 @@
                         <td class="px-4 py-3 font-mono text-xs font-semibold text-text-primary">{{ item.kode_barang }}</td>
                         <td class="px-4 py-3 font-medium text-text-primary">{{ item.nama }}</td>
                         <td class="px-4 py-3 text-text-secondary hidden md:table-cell">{{ item.merk or '-' }}</td>
-                        <td class="px-4 py-3 text-right tabular-nums text-text-secondary">Rp {{ "{:,}".format(item.harga_beli) }}</td>
-                        <td class="px-4 py-3 text-right tabular-nums font-medium text-text-primary">Rp {{ "{:,}".format(item.harga_jual) }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums whitespace-nowrap text-text-secondary">Rp {{ "{:,}".format(item.harga_beli) }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums whitespace-nowrap font-medium text-text-primary">Rp {{ "{:,}".format(item.harga_jual) }}</td>
                         <td class="px-4 py-3 text-right tabular-nums font-semibold text-text-primary">{{ item.stok }}</td>
                         <td class="px-4 py-3 text-right tabular-nums text-text-secondary hidden sm:table-cell">{{ stok_min }}</td>
                         <td class="px-4 py-3">
@@ -110,6 +110,48 @@
                 </tbody>
             </table>
         </div>
+        {% if paginasi is defined and paginasi.total > 0 %}
+        <div class="px-4 py-3 border-t border-border bg-neutral-50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-text-secondary">
+            <span>
+                Halaman <strong class="text-text-primary">{{ paginasi.page }}</strong> dari <strong class="text-text-primary">{{ paginasi.total_pages }}</strong>
+                &bull; Total <strong class="text-text-primary">{{ "{:,}".format(paginasi.total) }}</strong> barang
+            </span>
+            <div class="flex items-center gap-2">
+                {% if paginasi.page > 1 %}
+                <a
+                    href="{{ url_for('masterbarang', page=paginasi.page - 1, q=q or None) }}"
+                    class="inline-flex items-center gap-1 min-h-[36px] px-3 rounded-md font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100"
+                >
+                    <i data-lucide="chevron-left" class="w-4 h-4" aria-hidden="true"></i>
+                    <span>Sebelumnya</span>
+                </a>
+                {% endif %}
+                <form method="get" action="{{ url_for('masterbarang') }}" class="inline-flex items-center gap-1.5">
+                    {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+                    <label for="barang-select-page" class="sr-only">Pilih halaman</label>
+                    <select
+                        id="barang-select-page"
+                        name="page"
+                        onchange="this.form.submit()"
+                        class="min-h-[36px] px-2.5 rounded-md border border-neutral-300 bg-surface text-xs font-semibold text-text-primary focus:border-primary-600 focus:outline-none"
+                    >
+                        {% for p in range(1, paginasi.total_pages + 1) %}
+                        <option value="{{ p }}" {{ 'selected' if p == paginasi.page else '' }}>{{ p }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+                {% if paginasi.page < paginasi.total_pages %}
+                <a
+                    href="{{ url_for('masterbarang', page=paginasi.page + 1, q=q or None) }}"
+                    class="inline-flex items-center gap-1 min-h-[36px] px-3 rounded-md font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100"
+                >
+                    <span>Berikutnya</span>
+                    <i data-lucide="chevron-right" class="w-4 h-4" aria-hidden="true"></i>
+                </a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
     </div>
     {% else %}
         {% if q %}

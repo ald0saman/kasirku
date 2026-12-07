@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS masterpelanggan (
     nama VARCHAR(100) NOT NULL,
     telepon VARCHAR(25) NOT NULL DEFAULT '',
     alamat VARCHAR(255) NOT NULL DEFAULT '',
+    is_default TINYINT(1) NOT NULL DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
@@ -50,6 +51,7 @@ CREATE TABLE IF NOT EXISTS mastersupplier (
     nama VARCHAR(100) NOT NULL,
     telepon VARCHAR(25) NOT NULL DEFAULT '',
     alamat VARCHAR(255) NOT NULL DEFAULT '',
+    is_default TINYINT(1) NOT NULL DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
@@ -181,5 +183,8 @@ INSERT IGNORE INTO users (id, username, password_hash, nama_lengkap, role, is_ac
 INSERT IGNORE INTO pengaturan_toko (id, nama_toko, alamat, telepon, ppn_default, footer_struk) VALUES
 (1, 'KasirKu', 'Jl. Contoh No. 1', '081234567890', 11.00, 'Terima kasih telah berbelanja');
 
-INSERT IGNORE INTO masterpelanggan (id, nama, telepon, alamat) VALUES
-(1, 'Pelanggan Umum', '-', '-');
+INSERT IGNORE INTO masterpelanggan (id, nama, telepon, alamat, is_default) VALUES
+(1, 'Pelanggan Umum', '-', '-', 1);
+
+INSERT IGNORE INTO mastersupplier (id, nama, telepon, alamat, is_default) VALUES
+(1, 'Supplier Umum', '-', '-', 1);

@@ -55,15 +55,15 @@
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div class="p-3 rounded-md bg-neutral-50 border border-border">
                 <p class="text-xs text-text-secondary">Modal Awal</p>
-                <p class="text-lg font-bold tabular-nums text-text-primary">Rp {{ "{:,}".format(modal) }}</p>
+                <p class="text-lg font-bold tabular-nums whitespace-nowrap text-text-primary">Rp {{ "{:,}".format(modal) }}</p>
             </div>
             <div class="p-3 rounded-md bg-neutral-50 border border-border">
                 <p class="text-xs text-text-secondary">Penjualan Tunai Sistem</p>
-                <p class="text-lg font-bold tabular-nums text-text-primary">Rp {{ "{:,}".format(tunai) }}</p>
+                <p class="text-lg font-bold tabular-nums whitespace-nowrap text-text-primary">Rp {{ "{:,}".format(tunai) }}</p>
             </div>
             <div class="p-3 rounded-md bg-primary-50 border border-primary-600/20">
                 <p class="text-xs text-primary-600 font-semibold">Ekspektasi Kas Laci</p>
-                <p class="text-lg font-bold tabular-nums text-primary-600">Rp {{ "{:,}".format(ekspektasi) }}</p>
+                <p class="text-lg font-bold tabular-nums whitespace-nowrap text-primary-600">Rp {{ "{:,}".format(ekspektasi) }}</p>
             </div>
         </div>
 
@@ -108,7 +108,9 @@
     <section class="bg-surface border border-border rounded-lg shadow-sm overflow-hidden">
         <div class="px-4 py-3 border-b border-border flex items-center justify-between">
             <h2 class="text-sm font-semibold text-text-primary">Riwayat Shift Kasir</h2>
-            <span class="text-xs text-text-secondary">{{ riwayat_shift|length }} catatan</span>
+            <span class="text-xs text-text-secondary">
+                {{ "{:,}".format(paginasi_shift.total) if paginasi_shift is defined else riwayat_shift|length }} catatan
+            </span>
         </div>
         {% if not riwayat_shift %}
         <div class="p-4">
@@ -119,29 +121,45 @@
             <table class="w-full text-sm text-left">
                 <thead class="bg-neutral-50 border-b border-border text-xs uppercase tracking-wider text-text-secondary">
                     <tr>
-                        <th class="px-4 py-3 font-semibold">Kasir</th>
-                        <th class="px-4 py-3 font-semibold">Waktu Buka</th>
-                        <th class="px-4 py-3 font-semibold">Waktu Tutup</th>
-                        <th class="px-4 py-3 font-semibold text-right">Modal Awal</th>
-                        <th class="px-4 py-3 font-semibold text-right">Tunai Sistem</th>
-                        <th class="px-4 py-3 font-semibold text-right">Uang Fisik</th>
-                        <th class="px-4 py-3 font-semibold text-right">Selisih</th>
-                        <th class="px-4 py-3 font-semibold">Status</th>
+                        <th class="px-3 py-3 font-semibold">Kasir</th>
+                        <th class="px-3 py-3 font-semibold">Waktu Shift</th>
+                        <th class="px-3 py-3 font-semibold text-right">Modal Awal</th>
+                        <th class="px-3 py-3 font-semibold text-right">Tunai Sistem</th>
+                        <th class="px-3 py-3 font-semibold text-right">Uang Fisik</th>
+                        <th class="px-3 py-3 font-semibold text-right">Selisih</th>
+                        <th class="px-3 py-3 font-semibold">Catatan</th>
+                        <th class="px-3 py-3 font-semibold">Status</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-border">
                     {% for s in riwayat_shift %}
-                    <tr class="hover:bg-neutral-50">
-                        <td class="px-4 py-3 font-medium text-text-primary">{{ s.nama_lengkap }}</td>
-                        <td class="px-4 py-3 text-text-secondary whitespace-nowrap">{{ s.waktu_buka }}</td>
-                        <td class="px-4 py-3 text-text-secondary whitespace-nowrap">{{ s.waktu_tutup or '-' }}</td>
-                        <td class="px-4 py-3 text-right tabular-nums">Rp {{ "{:,}".format(s.modal_awal) }}</td>
-                        <td class="px-4 py-3 text-right tabular-nums">Rp {{ "{:,}".format(s.total_penjualan_tunai) }}</td>
-                        <td class="px-4 py-3 text-right tabular-nums">{{ 'Rp ' ~ "{:,}".format(s.uang_fisik) if s.uang_fisik is not none else '-' }}</td>
-                        <td class="px-4 py-3 text-right tabular-nums font-semibold {{ 'text-error' if s.selisih is not none and s.selisih != 0 else 'text-text-primary' }}">
+                    <tr
+                        data-shift-detail
+                        data-shift-id="{{ s.id }}"
+                        data-kasir="{{ s.nama_lengkap }}"
+                        data-buka="{{ s.waktu_buka }}"
+                        data-tutup="{{ s.waktu_tutup or '-' }}"
+                        data-modal="Rp {{ '{:,}'.format(s.modal_awal) }}"
+                        data-tunai="Rp {{ '{:,}'.format(s.total_penjualan_tunai) }}"
+                        data-fisik="{{ 'Rp ' ~ '{:,}'.format(s.uang_fisik) if s.uang_fisik is not none else '-' }}"
+                        data-selisih="{{ 'Rp ' ~ '{:,}'.format(s.selisih) if s.selisih is not none else '-' }}"
+                        data-catatan="{{ s.catatan or '-' }}"
+                        data-status="{{ 'Aktif' if s.status == 'aktif' else 'Tutup' }}"
+                        class="cursor-pointer hover:bg-neutral-50 transition-colors duration-150"
+                    >
+                        <td class="px-3 py-3 font-medium text-text-primary whitespace-nowrap">{{ s.nama_lengkap }}</td>
+                        <td class="px-3 py-3 text-text-secondary whitespace-nowrap">
+                            <div class="text-xs text-text-primary">{{ s.waktu_buka }}</div>
+                            <div class="text-xs text-text-secondary">Tutup: {{ s.waktu_tutup or '-' }}</div>
+                        </td>
+                        <td class="px-3 py-3 text-right tabular-nums whitespace-nowrap">Rp {{ "{:,}".format(s.modal_awal) }}</td>
+                        <td class="px-3 py-3 text-right tabular-nums whitespace-nowrap">Rp {{ "{:,}".format(s.total_penjualan_tunai) }}</td>
+                        <td class="px-3 py-3 text-right tabular-nums whitespace-nowrap">{{ 'Rp ' ~ "{:,}".format(s.uang_fisik) if s.uang_fisik is not none else '-' }}</td>
+                        <td class="px-3 py-3 text-right tabular-nums whitespace-nowrap font-semibold {{ 'text-error' if s.selisih is not none and s.selisih != 0 else 'text-text-primary' }}">
                             {{ 'Rp ' ~ "{:,}".format(s.selisih) if s.selisih is not none else '-' }}
                         </td>
-                        <td class="px-4 py-3">
+                        <td class="px-3 py-3 text-text-secondary max-w-[180px] truncate" title="{{ s.catatan or '' }}">{{ s.catatan or '-' }}</td>
+                        <td class="px-3 py-3 whitespace-nowrap">
                             {{ ui.badge('Aktif' if s.status == 'aktif' else 'Tutup', variant='success' if s.status == 'aktif' else 'neutral') }}
                         </td>
                     </tr>
@@ -149,40 +167,187 @@
                 </tbody>
             </table>
         </div>
+        {% if paginasi_shift is defined and paginasi_shift.total > 0 %}
+        <div class="px-4 py-3 border-t border-border bg-neutral-50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-text-secondary">
+            <span>
+                Halaman <strong class="text-text-primary">{{ paginasi_shift.page }}</strong> dari <strong class="text-text-primary">{{ paginasi_shift.total_pages }}</strong>
+                &bull; Total <strong class="text-text-primary">{{ "{:,}".format(paginasi_shift.total) }}</strong> shift
+            </span>
+            <div class="flex items-center gap-2">
+                {% if paginasi_shift.page > 1 %}
+                <a
+                    href="{{ url_for('shift_page', page=paginasi_shift.page - 1) }}"
+                    class="inline-flex items-center gap-1 min-h-[36px] px-3 rounded-md font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100"
+                >
+                    <i data-lucide="chevron-left" class="w-4 h-4" aria-hidden="true"></i>
+                    <span>Sebelumnya</span>
+                </a>
+                {% endif %}
+                <form method="get" action="{{ url_for('shift_page') }}" class="inline-flex items-center gap-1.5">
+                    <label for="shift-select-page" class="sr-only">Pilih halaman</label>
+                    <select
+                        id="shift-select-page"
+                        name="page"
+                        onchange="this.form.submit()"
+                        class="min-h-[36px] px-2.5 rounded-md border border-neutral-300 bg-surface text-xs font-semibold text-text-primary focus:border-primary-600 focus:outline-none"
+                    >
+                        {% for p in range(1, paginasi_shift.total_pages + 1) %}
+                        <option value="{{ p }}" {{ 'selected' if p == paginasi_shift.page else '' }}>{{ p }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+                {% if paginasi_shift.page < paginasi_shift.total_pages %}
+                <a
+                    href="{{ url_for('shift_page', page=paginasi_shift.page + 1) }}"
+                    class="inline-flex items-center gap-1 min-h-[36px] px-3 rounded-md font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100"
+                >
+                    <span>Berikutnya</span>
+                    <i data-lucide="chevron-right" class="w-4 h-4" aria-hidden="true"></i>
+                </a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
         {% endif %}
     </section>
 </div>
+
+{% call ui.modal('modal-detail-shift', 'Detail Shift Kasir', padded=False) %}
+<div class="p-5 space-y-3 text-sm">
+    <div class="grid grid-cols-2 gap-3">
+        <div><p class="text-xs text-text-secondary">Kasir</p><p id="det-shift-kasir" class="font-semibold text-text-primary">-</p></div>
+        <div><p class="text-xs text-text-secondary">Status</p><p id="det-shift-status" class="font-semibold text-text-primary">-</p></div>
+        <div><p class="text-xs text-text-secondary">Waktu Buka</p><p id="det-shift-buka" class="text-text-primary">-</p></div>
+        <div><p class="text-xs text-text-secondary">Waktu Tutup</p><p id="det-shift-tutup" class="text-text-primary">-</p></div>
+        <div><p class="text-xs text-text-secondary">Modal Awal</p><p id="det-shift-modal" class="font-semibold tabular-nums whitespace-nowrap">-</p></div>
+        <div><p class="text-xs text-text-secondary">Tunai Sistem</p><p id="det-shift-tunai" class="font-semibold tabular-nums whitespace-nowrap">-</p></div>
+        <div><p class="text-xs text-text-secondary">Uang Fisik</p><p id="det-shift-fisik" class="font-semibold tabular-nums whitespace-nowrap">-</p></div>
+        <div><p class="text-xs text-text-secondary">Selisih</p><p id="det-shift-selisih" class="font-semibold tabular-nums whitespace-nowrap">-</p></div>
+    </div>
+    <div class="pt-2 border-t border-border">
+        <p class="text-xs text-text-secondary mb-1">Catatan Shift</p>
+        <p id="det-shift-catatan" class="p-3 rounded-md bg-neutral-50 border border-border text-text-primary whitespace-pre-wrap">-</p>
+    </div>
+    <div class="pt-2 border-t border-border space-y-2">
+        <div class="flex items-center justify-between">
+            <p class="text-xs font-semibold uppercase tracking-wider text-text-secondary">Transaksi pada Shift Ini</p>
+            <span id="det-shift-trx-count" class="text-xs text-text-secondary">0 transaksi</span>
+        </div>
+        <div class="max-h-52 overflow-y-auto border border-border rounded-md">
+            <table class="w-full text-xs text-left">
+                <thead class="bg-neutral-50 border-b border-border text-text-secondary">
+                    <tr>
+                        <th class="px-3 py-2 font-semibold">No Faktur</th>
+                        <th class="px-3 py-2 font-semibold">Pelanggan</th>
+                        <th class="px-3 py-2 font-semibold">Metode</th>
+                        <th class="px-3 py-2 font-semibold text-right">Total</th>
+                    </tr>
+                </thead>
+                <tbody id="det-shift-trx-body" class="divide-y divide-border"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<div class="px-5 py-4 border-t border-border flex justify-end gap-2">
+    {{ ui.button('Tutup', type='button', variant='secondary', attrs='data-modal-close="modal-detail-shift"') }}
+</div>
+{% endcall %}
 {% endblock %}
 
-{% block extra_scripts %}
+{% block scripts %}
 <script>
 (function () {
     const inputFisik = document.getElementById('uang_fisik');
     const infoSelisih = document.getElementById('info-selisih');
     const catatan = document.getElementById('catatan_shift');
     const labelWajib = document.getElementById('label-wajib');
-    if (!inputFisik || !infoSelisih || !catatan) return;
-
-    const ekspektasi = Number(inputFisik.dataset.ekspektasi || 0);
-    function perbaruiSelisih() {
-        const fisik = Number(inputFisik.value || 0);
-        const selisih = fisik - ekspektasi;
-        if (selisih === 0) {
-            infoSelisih.classList.add('hidden');
-            catatan.required = false;
-            if (labelWajib) labelWajib.classList.add('hidden');
-        } else {
-            infoSelisih.classList.remove('hidden');
-            infoSelisih.className = 'px-3 py-2.5 rounded-md border text-sm font-semibold ' +
-                (selisih < 0 ? 'bg-red-50 border-error/30 text-error' : 'bg-amber-50 border-warning/30 text-warning');
-            infoSelisih.textContent = 'Selisih kas terdeteksi: Rp ' + selisih.toLocaleString('id-ID') + '. Catatan wajib diisi.';
-            catatan.required = true;
-            if (labelWajib) labelWajib.classList.remove('hidden');
+    if (inputFisik && infoSelisih && catatan) {
+        const ekspektasi = Number(inputFisik.dataset.ekspektasi || 0);
+        function perbaruiSelisih() {
+            const fisik = Number(inputFisik.value || 0);
+            const selisih = fisik - ekspektasi;
+            if (selisih === 0) {
+                infoSelisih.classList.add('hidden');
+                catatan.required = false;
+                if (labelWajib) labelWajib.classList.add('hidden');
+            } else {
+                infoSelisih.classList.remove('hidden');
+                infoSelisih.className = 'px-3 py-2.5 rounded-md border text-sm font-semibold ' +
+                    (selisih < 0 ? 'bg-red-50 border-error/30 text-error' : 'bg-amber-50 border-warning/30 text-warning');
+                infoSelisih.textContent = 'Selisih kas terdeteksi: Rp ' + selisih.toLocaleString('id-ID') + '. Catatan wajib diisi.';
+                catatan.required = true;
+                if (labelWajib) labelWajib.classList.remove('hidden');
+            }
         }
+        inputFisik.addEventListener('input', perbaruiSelisih);
+        perbaruiSelisih();
     }
 
-    inputFisik.addEventListener('input', perbaruiSelisih);
-    perbaruiSelisih();
+    const transaksiShiftMap = {{ transaksi_shift | default({}) | tojson }};
+    const modal = document.getElementById('modal-detail-shift');
+    const trxBody = document.getElementById('det-shift-trx-body');
+    const trxCount = document.getElementById('det-shift-trx-count');
+    document.querySelectorAll('tr[data-shift-detail]').forEach(function (row) {
+        row.addEventListener('click', function () {
+            if (!modal) return;
+            document.getElementById('det-shift-kasir').textContent = row.dataset.kasir || '-';
+            document.getElementById('det-shift-status').textContent = row.dataset.status || '-';
+            document.getElementById('det-shift-buka').textContent = row.dataset.buka || '-';
+            document.getElementById('det-shift-tutup').textContent = row.dataset.tutup || '-';
+            document.getElementById('det-shift-modal').textContent = row.dataset.modal || '-';
+            document.getElementById('det-shift-tunai').textContent = row.dataset.tunai || '-';
+            document.getElementById('det-shift-fisik').textContent = row.dataset.fisik || '-';
+            document.getElementById('det-shift-selisih').textContent = row.dataset.selisih || '-';
+            document.getElementById('det-shift-catatan').textContent = row.dataset.catatan || '-';
+
+            const daftar = transaksiShiftMap[String(row.dataset.shiftId || '')] || [];
+            if (trxCount) trxCount.textContent = daftar.length + ' transaksi';
+            if (trxBody) {
+                trxBody.textContent = '';
+                if (daftar.length === 0) {
+                    const trEmpty = document.createElement('tr');
+                    const tdEmpty = document.createElement('td');
+                    tdEmpty.colSpan = 4;
+                    tdEmpty.className = 'px-3 py-4 text-center text-text-secondary';
+                    tdEmpty.textContent = 'Belum ada transaksi penjualan pada shift ini.';
+                    trEmpty.appendChild(tdEmpty);
+                    trxBody.appendChild(trEmpty);
+                } else {
+                    daftar.forEach(function (t) {
+                        const tr = document.createElement('tr');
+                        tr.className = 'hover:bg-neutral-50';
+
+                        const tdFaktur = document.createElement('td');
+                        tdFaktur.className = 'px-3 py-2 whitespace-nowrap font-semibold';
+                        const link = document.createElement('a');
+                        link.href = '/transaksi/penjualan/' + encodeURIComponent(t.id);
+                        link.className = 'text-primary-600 hover:underline';
+                        link.textContent = t.no_faktur;
+                        tdFaktur.appendChild(link);
+
+                        const tdPel = document.createElement('td');
+                        tdPel.className = 'px-3 py-2 text-text-primary';
+                        tdPel.textContent = t.nama_pelanggan;
+
+                        const tdMet = document.createElement('td');
+                        tdMet.className = 'px-3 py-2 text-text-secondary whitespace-nowrap';
+                        tdMet.textContent = t.metode_bayar;
+
+                        const tdTot = document.createElement('td');
+                        tdTot.className = 'px-3 py-2 text-right tabular-nums whitespace-nowrap font-semibold text-text-primary';
+                        tdTot.textContent = 'Rp ' + Number(t.grand_total || 0).toLocaleString('en-US');
+
+                        tr.appendChild(tdFaktur);
+                        tr.appendChild(tdPel);
+                        tr.appendChild(tdMet);
+                        tr.appendChild(tdTot);
+                        trxBody.appendChild(tr);
+                    });
+                }
+            }
+            modal.classList.remove('hidden');
+        });
+    });
 })();
 </script>
 {% endblock %}

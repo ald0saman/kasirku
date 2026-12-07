@@ -33,7 +33,7 @@
             aria-controls="panel-audit"
             class="px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-text-primary"
         >
-            Audit Log ({{ audit_logs|default([])|length }})
+            Audit Log ({{ "{:,}".format(paginasi_log.total) if paginasi_log is defined else audit_logs|default([])|length }})
         </button>
     </div>
 
@@ -107,13 +107,55 @@
                 </tbody>
             </table>
         </div>
+        {% if paginasi_log is defined and paginasi_log.total > 0 %}
+        <div class="px-4 py-3 border-t border-border bg-neutral-50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-text-secondary">
+            <span>
+                Halaman <strong class="text-text-primary">{{ paginasi_log.page }}</strong> dari <strong class="text-text-primary">{{ paginasi_log.total_pages }}</strong>
+                &bull; Total <strong class="text-text-primary">{{ "{:,}".format(paginasi_log.total) }}</strong> catatan
+            </span>
+            <div class="flex items-center gap-2">
+                {% if paginasi_log.page > 1 %}
+                <a
+                    href="{{ url_for('users_page', log_page=paginasi_log.page - 1) }}"
+                    class="inline-flex items-center gap-1 min-h-[36px] px-3 rounded-md font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100"
+                >
+                    <i data-lucide="chevron-left" class="w-4 h-4" aria-hidden="true"></i>
+                    <span>Sebelumnya</span>
+                </a>
+                {% endif %}
+                <form method="get" action="{{ url_for('users_page') }}" class="inline-flex items-center gap-1.5">
+                    <label for="audit-select-page" class="sr-only">Pilih halaman</label>
+                    <select
+                        id="audit-select-page"
+                        name="log_page"
+                        onchange="this.form.submit()"
+                        class="min-h-[36px] px-2.5 rounded-md border border-neutral-300 bg-surface text-xs font-semibold text-text-primary focus:border-primary-600 focus:outline-none"
+                    >
+                        {% for p in range(1, paginasi_log.total_pages + 1) %}
+                        <option value="{{ p }}" {{ 'selected' if p == paginasi_log.page else '' }}>{{ p }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+                {% if paginasi_log.page < paginasi_log.total_pages %}
+                <a
+                    href="{{ url_for('users_page', log_page=paginasi_log.page + 1) }}"
+                    class="inline-flex items-center gap-1 min-h-[36px] px-3 rounded-md font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100"
+                >
+                    <span>Berikutnya</span>
+                    <i data-lucide="chevron-right" class="w-4 h-4" aria-hidden="true"></i>
+                </a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
         {% endif %}
     </section>
 </div>
 
-{% call ui.modal('modal-tambah-user', 'Tambah Pengguna Baru') %}
-<form method="post" action="{{ url_for('users_page') }}" class="space-y-4">
+{% call ui.modal('modal-tambah-user', 'Tambah Pengguna Baru', padded=False) %}
+<form method="post" action="{{ url_for('users_page') }}">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <div class="p-5 space-y-4">
     <div>
         <label for="username" class="block text-sm font-semibold text-text-primary mb-1">Username</label>
         <input id="username" name="username" type="text" required class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
@@ -133,7 +175,8 @@
         <label for="password" class="block text-sm font-semibold text-text-primary mb-1">Password</label>
         <input id="password" name="password" type="password" minlength="6" required class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
     </div>
-    <div class="flex justify-end gap-2 pt-2">
+    </div>
+    <div class="px-5 py-4 border-t border-border flex justify-end gap-2">
         {{ ui.button('Batal', type='button', variant='secondary', attrs='data-modal-close="modal-tambah-user"') }}
         {{ ui.button('Simpan Pengguna', type='submit', variant='primary', icon='save') }}
     </div>
@@ -141,7 +184,7 @@
 {% endcall %}
 {% endblock %}
 
-{% block extra_scripts %}
+{% block scripts %}
 <script>
 (function () {
     const btnUsers = document.getElementById('tab-btn-users');
@@ -164,6 +207,7 @@
 
     btnUsers.addEventListener('click', () => pilihTab('users'));
     btnAudit.addEventListener('click', () => pilihTab('audit'));
+    pilihTab({{ active_tab|default('users')|tojson }});
 })();
 </script>
 {% endblock %}

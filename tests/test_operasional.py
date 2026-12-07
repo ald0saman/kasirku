@@ -1,7 +1,7 @@
 """Unit dan integration tests untuk shift kasir, audit log, pengaturan toko, dan backup SQL."""
 import pytest
 import app as app_module
-from repositories import PengaturanRepository
+from repositories import PengaturanRepository, ShiftRepository
 from services import AuthService, ShiftService
 from tests.test_auth import FakeUserRepo
 
@@ -116,6 +116,67 @@ def test_ekspor_sql_pengaturan_repo():
     assert 'DROP TABLE IF EXISTS `pengaturan_toko`;' in sql_dump
     assert "INSERT INTO `pengaturan_toko` (`id`, `nama_toko`) VALUES (1, 'Toko \\'KasirKu\\'');" in sql_dump
     assert 'SET FOREIGN_KEY_CHECKS=1;' in sql_dump
+
+
+def test_shift_repo_transaksi_per_shift():
+    class _TrxCursor:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+        def execute(self, sql, params=None):
+            self.last_sql = sql
+            self.last_params = params
+
+        def fetchall(self):
+            return [
+                {
+                    'id': 11,
+                    'shift_id': 5,
+                    'no_faktur': 'INV-011',
+                    'tanggal': '2026-12-07 10:00:00',
+                    'nama_pelanggan': 'Umum',
+                    'metode_bayar': 'Tunai',
+                    'grand_total': 25000,
+                }
+            ]
+
+    repo = ShiftRepository(_FakeDb(_TrxCursor()))
+    assert repo.transaksi_per_shift([]) == {}
+    hasil = repo.transaksi_per_shift([5])
+    assert 5 in hasil
+    assert hasil[5][0]['no_faktur'] == 'INV-011'
+    assert hasil[5][0]['grand_total'] == 25000
+
+
+def test_shift_repo_riwayat_halaman():
+    class _PageCursor:
+        def __init__(self):
+            self.queries = []
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+        def execute(self, sql, params=None):
+            self.queries.append((sql, params))
+
+        def fetchone(self):
+            return {'total': 45}
+
+        def fetchall(self):
+            return [{'id': 25, 'nama_lengkap': 'Kasir Toko'}]
+
+    cur = _PageCursor()
+    res = ShiftRepository(_FakeDb(cur)).riwayat_halaman(user_id=2, page=2, per_page=20)
+    assert res['total'] == 45
+    assert res['total_pages'] == 3
+    assert res['page'] == 2
+    assert cur.queries[1][1] == (2, 20, 20)
 
 
 def test_routes_shift_pengaturan_backup_dan_audit(monkeypatch):

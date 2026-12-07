@@ -1,7 +1,7 @@
 """Unit dan integration tests untuk Master Barang, Kontak, /api/barang, dan RBAC."""
 import app as app_module
 from models import Barang
-from repositories import BarangRepository
+from repositories import BarangRepository, PelangganRepository
 from services import AuthService
 from tests.test_auth import FakeUserRepo
 
@@ -220,3 +220,17 @@ def test_masterbarang_admin_crud_dan_kontak_empty_state(monkeypatch):
     resp_kontak = client.get('/masterpelanggan')
     assert resp_kontak.status_code == 200
     assert 'Belum ada data pelanggan' in resp_kontak.get_data(as_text=True)
+
+
+def test_master_semua_halaman_paginasi():
+    db = FakeDB(rows=[{'id': 1, 'kode_barang': 'BRG01', 'nama': 'Pulpen', 'total': 55}])
+    res_b = BarangRepository(db).semua_halaman('Pulpen', page=2, per_page=25)  # type: ignore[arg-type]
+    assert res_b['total'] == 55
+    assert res_b['total_pages'] == 3
+    assert res_b['page'] == 2
+    assert db.cursor_obj.executed[-1][1] == ('%Pulpen%', '%Pulpen%', '%Pulpen%', 25, 25)
+
+    res_p = PelangganRepository(db).semua_halaman('Umum', page=1, per_page=25)  # type: ignore[arg-type]
+    assert res_p['total'] == 55
+    assert res_p['total_pages'] == 3
+    assert db.cursor_obj.executed[-1][1] == ('%Umum%', '%Umum%', 25, 0)

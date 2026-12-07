@@ -1,5 +1,6 @@
 """Controller Flask. Semua query master/riwayat diserahkan ke repository."""
 from functools import wraps
+import inspect
 import json
 import os
 import secrets
@@ -155,6 +156,7 @@ def buat_kontak(form, model):
         form.get('nama', '').strip(),
         form.get('telepon', '').strip(),
         form.get('alamat', '').strip(),
+        is_default=(form.get('is_default') == '1'),
     )
 
 
@@ -208,11 +210,25 @@ def users_page():
         except (ValueError, IntegrityError, KeyError) as error:
             flash(f'Gagal menambah pengguna: {error}', 'danger')
         return redirect(url_for('users_page'))
+    log_page = request.args.get('log_page', 1, type=int) or 1
+    active_tab = 'audit' if 'log_page' in request.args else 'users'
     try:
-        logs = audit_repo.daftar(limit=100)
+        if hasattr(audit_repo, 'daftar_halaman'):
+            paginasi_log = audit_repo.daftar_halaman(page=log_page, per_page=25)
+            logs = paginasi_log['items']
+        else:
+            logs = audit_repo.daftar(limit=100)
+            paginasi_log = {'items': logs, 'total': len(logs), 'page': 1, 'per_page': 25, 'total_pages': 1}
     except Exception:
         logs = []
-    return render_template('users.html', users=user_repo.semua(), audit_logs=logs)
+        paginasi_log = {'items': [], 'total': 0, 'page': 1, 'per_page': 25, 'total_pages': 1}
+    return render_template(
+        'users.html',
+        users=user_repo.semua(),
+        audit_logs=logs,
+        paginasi_log=paginasi_log,
+        active_tab=active_tab,
+    )
 
 
 @app.post('/users/<int:id_user>/ubah')
@@ -295,8 +311,14 @@ def masterbarang():
             flash(f'Gagal menambah barang: {error}', 'danger')
         return redirect(url_for('masterbarang'))
     q = request.args.get('q', '').strip()
-    data_barang = barang_repo.semua(q) if q else barang_repo.semua()
-    return render_template('barang.html', barang=data_barang, q=q)
+    page = request.args.get('page', 1, type=int) or 1
+    if hasattr(barang_repo, 'semua_halaman'):
+        paginasi = barang_repo.semua_halaman(q, page=page, per_page=25)
+        data_barang = paginasi['items']
+    else:
+        data_barang = barang_repo.semua(q) if q else barang_repo.semua()
+        paginasi = {'items': data_barang, 'total': len(data_barang), 'page': 1, 'per_page': 25, 'total_pages': 1, 'q': q}
+    return render_template('barang.html', barang=data_barang, paginasi=paginasi, q=q)
 
 
 @app.post('/masterbarang/<int:id_barang>/ubah')
@@ -347,8 +369,14 @@ def halaman_kontak(jenis):
             flash(f'Gagal menambah {jenis}: {error}', 'danger')
         return redirect(url_for(f'master{jenis}'))
     q = request.args.get('q', '').strip()
-    data_kontak = repo.semua(q) if q else repo.semua()
-    return render_template('kontak.html', data=data_kontak, label=jenis, q=q)
+    page = request.args.get('page', 1, type=int) or 1
+    if hasattr(repo, 'semua_halaman'):
+        paginasi = repo.semua_halaman(q, page=page, per_page=25)
+        data_kontak = paginasi['items']
+    else:
+        data_kontak = repo.semua(q) if q else repo.semua()
+        paginasi = {'items': data_kontak, 'total': len(data_kontak), 'page': 1, 'per_page': 25, 'total_pages': 1, 'q': q}
+    return render_template('kontak.html', data=data_kontak, paginasi=paginasi, label=jenis, q=q)
 
 
 @app.route('/masterpelanggan', methods=['GET', 'POST'])
@@ -502,10 +530,26 @@ def transaksi_page(jenis):
 def riwayat_transaksi(jenis):
     if jenis not in ('pembelian', 'penjualan'):
         abort(404)
+    q = request.args.get('q', '').strip()
+    page = request.args.get('page', 1, type=int) or 1
+    if hasattr(laporan_repo, 'riwayat_halaman'):
+        data = laporan_repo.riwayat_halaman(jenis, q=q, page=page, per_page=25)
+    else:
+        items = laporan_repo.riwayat(jenis)
+        data = {
+            'items': items,
+            'total': len(items),
+            'page': 1,
+            'per_page': 25,
+            'total_pages': 1,
+            'q': q,
+        }
     return render_template(
         'transaksi_riwayat.html',
         jenis=jenis,
-        riwayat=laporan_repo.riwayat(jenis),
+        riwayat=data['items'],
+        paginasi=data,
+        q=data['q'],
     )
 
 
@@ -590,10 +634,31 @@ def shift_page():
     else:
         session.pop('shift_id', None)
     riwayat_user = None if session.get('role') == 'admin' else user_id
+    page = request.args.get('page', 1, type=int) or 1
+    if hasattr(shift_repo, 'riwayat_halaman'):
+        paginasi_shift = shift_repo.riwayat_halaman(user_id=riwayat_user, page=page, per_page=20)
+        riwayat = paginasi_shift['items']
+    else:
+        riwayat = shift_repo.riwayat(user_id=riwayat_user)
+        paginasi_shift = {
+            'items': riwayat,
+            'total': len(riwayat),
+            'page': 1,
+            'per_page': 20,
+            'total_pages': 1,
+        }
+    shift_ids = [int(s['id']) for s in riwayat]
+    transaksi_shift = (
+        shift_repo.transaksi_per_shift(shift_ids)
+        if hasattr(shift_repo, 'transaksi_per_shift')
+        else {}
+    )
     return render_template(
         'shift.html',
         shift_aktif=aktif,
-        riwayat_shift=shift_repo.riwayat(user_id=riwayat_user),
+        riwayat_shift=riwayat,
+        paginasi_shift=paginasi_shift,
+        transaksi_shift=transaksi_shift,
     )
 
 
@@ -664,6 +729,65 @@ def pengaturan_backup():
         sql_dump,
         mimetype='application/sql',
         headers={'Content-Disposition': 'attachment; filename="backup-kasirku.sql"'},
+    )
+
+
+def _ambil_filter_laporan() -> tuple[str, str | None, str | None, str | None]:
+    periode = (request.args.get('periode') or 'harian').strip().lower()
+    tanggal_ref = (request.args.get('tanggal_ref') or '').strip() or None
+    bulan_ref = (request.args.get('bulan_ref') or '').strip() or None
+    tahun_ref = (request.args.get('tahun_ref') or '').strip() or None
+    return periode, tanggal_ref, bulan_ref, tahun_ref
+
+
+@app.get('/laporan')
+@login_required
+@role_required('admin')
+def laporan_page():
+    periode, tanggal_ref, bulan_ref, tahun_ref = _ambil_filter_laporan()
+    page = request.args.get('page', 1, type=int) or 1
+    terima_page = 'page' in inspect.signature(laporan_repo.laporan_penjualan).parameters
+    kwargs = {'page': page, 'per_page': 25} if terima_page else {}
+    try:
+        laporan = laporan_repo.laporan_penjualan(
+            periode=periode,
+            tanggal_ref=tanggal_ref,
+            bulan_ref=bulan_ref,
+            tahun_ref=tahun_ref,
+            **kwargs,
+        )
+    except ValueError as error:
+        flash(str(error), 'danger')
+        laporan = laporan_repo.laporan_penjualan('harian', **kwargs)
+    return render_template('laporan.html', laporan=laporan)
+
+
+@app.get('/laporan/pdf')
+@login_required
+@role_required('admin')
+def laporan_pdf():
+    periode, tanggal_ref, bulan_ref, tahun_ref = _ambil_filter_laporan()
+    try:
+        laporan = laporan_repo.laporan_penjualan(
+            periode=periode,
+            tanggal_ref=tanggal_ref,
+            bulan_ref=bulan_ref,
+            tahun_ref=tahun_ref,
+        )
+    except ValueError as error:
+        abort(400, description=str(error))
+
+    if laporan['ringkasan']['total_transaksi'] == 0:
+        abort(400, description='Tidak ada data untuk diekspor.')
+
+    toko = laporan_repo.profil_toko() if hasattr(laporan_repo, 'profil_toko') else None
+    pdf_bytes = pdf_gen.laporan_penjualan_pdf(laporan, toko=toko)
+    return Response(
+        pdf_bytes,
+        mimetype='application/pdf',
+        headers={
+            'Content-Disposition': f'attachment; filename="laporan-penjualan-{laporan["periode"]}.pdf"'
+        },
     )
 
 
