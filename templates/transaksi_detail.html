@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% import 'components.html' as ui %}
 
-{% block title %}Detail {{ header.no_faktur }} — Kasir OOP Toko{% endblock %}
+{% block title %}Detail {{ header.no_faktur }} — KasirKu{% endblock %}
 
 {% block content %}
 <div class="space-y-6">
@@ -68,8 +68,8 @@
                         <td class="px-4 py-3 font-mono text-xs font-semibold text-primary-600">{{ item.kode_barang }}</td>
                         <td class="px-4 py-3 font-medium text-text-primary">{{ item.nama_barang }}</td>
                         <td class="px-4 py-3 text-right tabular-nums">{{ item.jumlah }}</td>
-                        <td class="px-4 py-3 text-right tabular-nums">Rp {{ "{:,}".format(item.harga_satuan) }}</td>
-                        <td class="px-4 py-3 text-right font-semibold tabular-nums">Rp {{ "{:,}".format(item.subtotal) }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums whitespace-nowrap">Rp {{ "{:,}".format(item.harga_satuan) }}</td>
+                        <td class="px-4 py-3 text-right font-semibold tabular-nums whitespace-nowrap">Rp {{ "{:,}".format(item.subtotal) }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -78,27 +78,27 @@
         <div class="p-4 bg-neutral-50 border-t border-border flex flex-col items-end space-y-1 text-sm">
             <div class="w-full max-w-xs flex justify-between">
                 <span class="text-text-secondary">Subtotal</span>
-                <span class="tabular-nums">Rp {{ "{:,}".format(header.subtotal) }}</span>
+                <span class="tabular-nums whitespace-nowrap">Rp {{ "{:,}".format(header.subtotal) }}</span>
             </div>
             <div class="w-full max-w-xs flex justify-between">
                 <span class="text-text-secondary">Diskon</span>
-                <span class="tabular-nums text-error">- Rp {{ "{:,}".format(header.diskon_nominal) }}</span>
+                <span class="tabular-nums whitespace-nowrap text-error">- Rp {{ "{:,}".format(header.diskon_nominal) }}</span>
             </div>
             <div class="w-full max-w-xs flex justify-between">
                 <span class="text-text-secondary">PPN</span>
-                <span class="tabular-nums">Rp {{ "{:,}".format(header.ppn_nominal) }}</span>
+                <span class="tabular-nums whitespace-nowrap">Rp {{ "{:,}".format(header.ppn_nominal) }}</span>
             </div>
             <div class="w-full max-w-xs flex justify-between pt-1 border-t border-border font-bold text-base">
                 <span>Grand Total</span>
-                <span class="tabular-nums text-primary-600">Rp {{ "{:,}".format(header.grand_total) }}</span>
+                <span class="tabular-nums whitespace-nowrap text-primary-600">Rp {{ "{:,}".format(header.grand_total) }}</span>
             </div>
             <div class="w-full max-w-xs flex justify-between text-xs text-text-secondary">
                 <span>Bayar ({{ header.metode_bayar }})</span>
-                <span class="tabular-nums">Rp {{ "{:,}".format(header.bayar) }}</span>
+                <span class="tabular-nums whitespace-nowrap">Rp {{ "{:,}".format(header.bayar) }}</span>
             </div>
             <div class="w-full max-w-xs flex justify-between text-xs text-text-secondary">
                 <span>Kembalian</span>
-                <span class="tabular-nums">Rp {{ "{:,}".format(header.kembalian) }}</span>
+                <span class="tabular-nums whitespace-nowrap">Rp {{ "{:,}".format(header.kembalian) }}</span>
             </div>
         </div>
     </div>
@@ -127,7 +127,7 @@
                         <td class="px-4 py-3 text-text-secondary tabular-nums">{{ r.tanggal }}</td>
                         <td class="px-4 py-3 font-medium text-text-primary">{{ r.kode_barang }} - {{ r.nama_barang }}</td>
                         <td class="px-4 py-3 text-right tabular-nums">{{ r.jumlah }}</td>
-                        <td class="px-4 py-3 text-right tabular-nums font-semibold">Rp {{ "{:,}".format(r.nominal_retur) }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums whitespace-nowrap font-semibold">Rp {{ "{:,}".format(r.nominal_retur) }}</td>
                         <td class="px-4 py-3 text-text-secondary">{{ r.alasan or '-' }}</td>
                         <td class="px-4 py-3 text-text-secondary">{{ r.nama_petugas }}</td>
                     </tr>

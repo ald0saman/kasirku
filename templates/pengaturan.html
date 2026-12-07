@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% import 'components.html' as ui %}
+
+{% block title %}Pengaturan Toko &amp; Backup — KasirKu{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div>
+        <h1 class="text-xl font-bold text-text-primary">Pengaturan Toko &amp; Backup Database</h1>
+        <p class="text-sm text-text-secondary">Atur identitas toko untuk kwitansi PDF, tarif PPN default, dan unduh cadangan database SQL.</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <section class="lg:col-span-2 bg-surface border border-border rounded-lg shadow-sm p-5">
+            <h2 class="text-base font-semibold text-text-primary mb-4">Profil Toko &amp; PPN Default</h2>
+            <form method="post" action="{{ url_for('pengaturan_page') }}" class="space-y-4">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <div>
+                    <label for="nama_toko" class="block text-sm font-semibold text-text-primary mb-1.5">Nama Toko</label>
+                    <input
+                        id="nama_toko"
+                        name="nama_toko"
+                        type="text"
+                        required
+                        maxlength="120"
+                        value="{{ toko.nama_toko }}"
+                        class="w-full min-h-[44px] px-3 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary focus:border-primary-600 focus:outline-none"
+                    >
+                </div>
+                <div>
+                    <label for="alamat" class="block text-sm font-semibold text-text-primary mb-1.5">Alamat Toko</label>
+                    <input
+                        id="alamat"
+                        name="alamat"
+                        type="text"
+                        maxlength="255"
+                        value="{{ toko.alamat }}"
+                        class="w-full min-h-[44px] px-3 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary focus:border-primary-600 focus:outline-none"
+                    >
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="telepon" class="block text-sm font-semibold text-text-primary mb-1.5">Telepon</label>
+                        <input
+                            id="telepon"
+                            name="telepon"
+                            type="text"
+                            maxlength="30"
+                            value="{{ toko.telepon }}"
+                            class="w-full min-h-[44px] px-3 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary focus:border-primary-600 focus:outline-none"
+                        >
+                    </div>
+                    <div>
+                        <label for="ppn_default" class="block text-sm font-semibold text-text-primary mb-1.5">Tarif PPN Default (%)</label>
+                        <input
+                            id="ppn_default"
+                            name="ppn_default"
+                            type="number"
+                            min="0"
+                            max="100"
+                            step="0.01"
+                            required
+                            value="{{ toko.ppn_default }}"
+                            class="w-full min-h-[44px] px-3 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary tabular-nums focus:border-primary-600 focus:outline-none"
+                        >
+                    </div>
+                </div>
+                <div>
+                    <label for="footer_struk" class="block text-sm font-semibold text-text-primary mb-1.5">Catatan Footer Struk</label>
+                    <input
+                        id="footer_struk"
+                        name="footer_struk"
+                        type="text"
+                        maxlength="255"
+                        value="{{ toko.footer_struk }}"
+                        class="w-full min-h-[44px] px-3 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary focus:border-primary-600 focus:outline-none"
+                    >
+                </div>
+                {{ ui.button('Simpan Pengaturan', type='submit', variant='primary', icon='save') }}
+            </form>
+        </section>
+
+        <section class="bg-surface border border-border rounded-lg shadow-sm p-5 space-y-4">
+            <div class="flex items-center gap-2">
+                <i data-lucide="database" class="w-5 h-5 text-primary-600" aria-hidden="true"></i>
+                <h2 class="text-base font-semibold text-text-primary">Backup Database SQL</h2>
+            </div>
+            <p class="text-sm text-text-secondary">
+                Unduh salinan lengkap seluruh tabel dan data transaksi dalam format <code>.sql</code> untuk penyimpanan cadangan lokal.
+            </p>
+            <a
+                href="{{ url_for('pengaturan_backup') }}"
+                class="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-md text-sm font-semibold bg-surface text-text-primary border border-neutral-300 hover:bg-neutral-100 transition-colors duration-150"
+            >
+                <i data-lucide="download" class="w-4 h-4 text-primary-600" aria-hidden="true"></i>
+                <span>Unduh Backup Database (.sql)</span>
+            </a>
+        </section>
+    </div>
+</div>
+{% endblock %}

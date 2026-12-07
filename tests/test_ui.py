@@ -1,5 +1,6 @@
 """Integration tests untuk AppShell, Login UI, RBAC sidebar, dan aset offline."""
 import app as app_module
+from repositories import LaporanRepository
 from services import AuthService
 from tests.test_auth import FakeBarangRepo, FakeUserRepo
 
@@ -53,3 +54,149 @@ def test_appshell_sidebar_berbasis_role_dan_tanpa_cdn(monkeypatch):
     html_admin = resp_admin.get_data(as_text=True)
     assert resp_admin.status_code == 200
     assert 'href="/users"' in html_admin
+
+
+def test_laporan_repository_dashboard_kpi_dan_stok_menipis():
+    class _FakeCursor:
+        def __init__(self, responses):
+            self._responses = list(responses)
+            self.queries = []
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+        def execute(self, sql, params=None):
+            self.queries.append((sql, params))
+
+        def fetchone(self):
+            return self._responses.pop(0)
+
+        def fetchall(self):
+            return self._responses.pop(0)
+
+    class _FakeConn:
+        def __init__(self, cursor):
+            self._cursor = cursor
+            self.closed = False
+
+        def cursor(self):
+            return self._cursor
+
+        def close(self):
+            self.closed = True
+
+    class _FakeDb:
+        def __init__(self, cursor):
+            self.conn = _FakeConn(cursor)
+
+        def connect(self):
+            return self.conn
+
+    cur = _FakeCursor([
+        {'total_barang': 12, 'total_stok': 140, 'nilai_persediaan': 500000},
+        {'total_pelanggan': 5},
+        {'total_supplier': 3},
+        {'total_penjualan': 10, 'omzet_penjualan': 250000},
+        {'total_pembelian': 4, 'total_belanja': 120000},
+        {'transaksi_hari_ini': 3, 'omzet_hari_ini': 75000},
+        {'jumlah_stok_menipis': 1},
+        [{'id': 9, 'kode_barang': 'BRG09', 'nama': 'Pulpen Biru', 'merk': 'Std', 'stok': 2, 'stok_min': 5}],
+        [{'jenis': 'penjualan', 'id': 12, 'no_faktur': 'INV-012', 'tanggal': '2026-12-07 10:00:00',
+          'nama_orang': 'Umum', 'jumlah': 2, 'total': 25000}],
+    ])
+    db = _FakeDb(cur)
+    hasil = LaporanRepository(db).dashboard()
+
+    assert db.conn.closed is True
+    assert hasil['omzet_hari_ini'] == 75000
+    assert hasil['transaksi_hari_ini'] == 3
+    assert hasil['jumlah_stok_menipis'] == 1
+    assert len(hasil['daftar_stok_menipis']) == 1
+    assert hasil['riwayat_terbaru'][0]['no_faktur'] == 'INV-012'
+
+
+def test_dashboard_route_kpi_link_detail_tanpa_cdn_dan_empty_state(monkeypatch):
+    class _FakeShiftRepo:
+        def shift_aktif(self, user_id):
+            return None
+
+    class _FakeLaporanRepo:
+        def __init__(self, empty=False):
+            self.empty = empty
+
+        def dashboard(self):
+            if self.empty:
+                return {
+                    'total_barang': 0,
+                    'total_stok': 0,
+                    'nilai_persediaan': 0,
+                    'total_pelanggan': 0,
+                    'total_supplier': 0,
+                    'total_penjualan': 0,
+                    'omzet_penjualan': 0,
+                    'total_pembelian': 0,
+                    'total_belanja': 0,
+                    'omzet_hari_ini': 0,
+                    'transaksi_hari_ini': 0,
+                    'jumlah_stok_menipis': 0,
+                    'daftar_stok_menipis': [],
+                    'riwayat_terbaru': [],
+                }
+            return {
+                'total_barang': 12,
+                'total_stok': 140,
+                'nilai_persediaan': 500000,
+                'total_pelanggan': 5,
+                'total_supplier': 3,
+                'total_penjualan': 10,
+                'omzet_penjualan': 250000,
+                'total_pembelian': 4,
+                'total_belanja': 120000,
+                'omzet_hari_ini': 75000,
+                'transaksi_hari_ini': 3,
+                'jumlah_stok_menipis': 1,
+                'daftar_stok_menipis': [
+                    {'id': 9, 'kode_barang': 'BRG09', 'nama': 'Pulpen Biru', 'merk': 'Std', 'stok': 2, 'stok_min': 5}
+                ],
+                'riwayat_terbaru': [
+                    {
+                        'jenis': 'penjualan',
+                        'id': 12,
+                        'no_faktur': 'INV-012',
+                        'tanggal': '2026-12-07 10:00:00',
+                        'nama_orang': 'Pelanggan Umum',
+                        'jumlah': 2,
+                        'total': 25000,
+                    }
+                ],
+            }
+
+    repo = FakeUserRepo()
+    monkeypatch.setattr(app_module, 'user_repo', repo)
+    monkeypatch.setattr(app_module, 'auth_service', AuthService(repo))  # type: ignore[arg-type]
+    monkeypatch.setattr(app_module, 'shift_repo', _FakeShiftRepo())
+    monkeypatch.setattr(app_module, 'laporan_repo', _FakeLaporanRepo(empty=False))
+
+    client = app_module.app.test_client()
+    _login_as(client, 'kasir', 'kasir123')
+
+    resp = client.get('/')
+    html = resp.get_data(as_text=True)
+    assert resp.status_code == 200
+    assert 'https://' not in html and 'http://' not in html
+    assert 'Rp 75,000' in html
+    assert 'Rp 500,000' in html
+    assert 'Pulpen Biru' in html
+    assert '/transaksi/penjualan/12' in html
+    assert '/transaksi/penjualan/12/pdf' not in html
+    assert 'tr[data-href]' in html
+
+    monkeypatch.setattr(app_module, 'laporan_repo', _FakeLaporanRepo(empty=True))
+    empty_resp = client.get('/')
+    empty_html = empty_resp.get_data(as_text=True)
+    assert empty_resp.status_code == 200
+    assert 'Belum Ada Transaksi' in empty_html
+    assert 'Semua Stok Aman' in empty_html

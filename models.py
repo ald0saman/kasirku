@@ -1,4 +1,4 @@
-"""Domain models dan validasi input untuk sistem POS OOP."""
+"""Domain models dan validasi input untuk sistem POS KasirKu."""
 import math
 from dataclasses import dataclass
 
@@ -60,13 +60,16 @@ class Kontak:
     """Entitas dasar kontak untuk pelanggan dan supplier."""
 
     nama: str
-    telepon: str
-    alamat: str
+    telepon: str = ''
+    alamat: str = ''
+    is_default: bool = False
 
     def __post_init__(self) -> None:
         _wajib_str(self.nama, 'Nama', 100)
         _wajib_str(self.telepon, 'Telepon', 25, wajib_isi=False)
         _wajib_str(self.alamat, 'Alamat', 255, wajib_isi=False)
+        if type(self.is_default) is not bool:
+            raise ValueError('Status kontak default harus boolean')
 
 
 @dataclass

@@ -1,96 +1,179 @@
 {% extends 'base.html' %}
+{% import 'components.html' as ui %}
 
-{% block title %}Dashboard - Kasir OOP Toko{% endblock %}
+{% block title %}Dashboard — KasirKu{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="mb-0">Dashboard Kasir Toko</h2>
-    <div class="d-flex gap-2">
-        <a href="{{ url_for('transaksi_page', jenis='penjualan') }}" class="btn btn-success">+ Transaksi Penjualan</a>
-        <a href="{{ url_for('transaksi_page', jenis='pembelian') }}" class="btn btn-outline-primary">+ Transaksi Pembelian</a>
+<div class="space-y-6">
+    {# Header Halaman & Shortcut Aksi #}
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="text-xl font-bold text-text-primary">Dashboard</h1>
+            <p class="text-sm text-text-secondary">Ringkasan operasional harian, stok menipis, dan transaksi terbaru toko.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <a
+                href="{{ url_for('transaksi_page', jenis='penjualan') }}"
+                class="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold bg-primary-600 text-white hover:bg-primary-700 transition-colors duration-150"
+            >
+                <i data-lucide="plus" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                <span>Buka Kasir</span>
+            </a>
+            <a
+                href="{{ url_for('transaksi_page', jenis='pembelian') }}"
+                class="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold bg-surface text-text-primary border border-neutral-300 hover:bg-neutral-100 transition-colors duration-150"
+            >
+                <i data-lucide="package-plus" class="w-4 h-4 shrink-0 text-primary-600" aria-hidden="true"></i>
+                <span>Catat Pembelian</span>
+            </a>
+        </div>
     </div>
-</div>
 
-<div class="row g-3 mb-4">
-    <div class="col-md-3 col-sm-6">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="text-muted small">Jenis Barang</div>
-                <div class="fs-3 fw-bold">{{ total_barang }}</div>
-                <div class="small text-secondary">Total stok: {{ total_stok }} unit</div>
+    {# Grid 4 KPI Card #}
+    <section aria-label="Ringkasan KPI Dashboard" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-surface border border-border rounded-lg p-4 shadow-sm">
+            <div class="flex items-center justify-between">
+                <p class="text-xs font-semibold uppercase tracking-wider text-text-secondary">Omzet Hari Ini</p>
+                <span class="w-8 h-8 rounded-md bg-primary-50 text-primary-600 flex items-center justify-center">
+                    <i data-lucide="wallet" class="w-4 h-4" aria-hidden="true"></i>
+                </span>
             </div>
+            <p class="mt-2 text-2xl font-bold tabular-nums text-primary-600">Rp {{ "{:,}".format(omzet_hari_ini) }}</p>
+            <p class="mt-1 text-xs text-text-secondary tabular-nums">Total omzet: Rp {{ "{:,}".format(omzet_penjualan) }}</p>
         </div>
-    </div>
-    <div class="col-md-3 col-sm-6">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="text-muted small">Nilai Persediaan</div>
-                <div class="fs-4 fw-bold text-primary">Rp {{ "{:,}".format(nilai_persediaan) }}</div>
-                <div class="small text-secondary">Berdasarkan harga beli</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-3 col-sm-6">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="text-muted small">Penjualan ({{ total_penjualan }} transaksi)</div>
-                <div class="fs-4 fw-bold text-success">Rp {{ "{:,}".format(omzet_penjualan) }}</div>
-                <div class="small text-secondary">Pelanggan terdaftar: {{ total_pelanggan }}</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-3 col-sm-6">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="text-muted small">Pembelian ({{ total_pembelian }} transaksi)</div>
-                <div class="fs-4 fw-bold text-warning">Rp {{ "{:,}".format(total_belanja) }}</div>
-                <div class="small text-secondary">Supplier terdaftar: {{ total_supplier }}</div>
-            </div>
-        </div>
-    </div>
-</div>
 
-<div class="card">
-    <div class="card-header bg-white d-flex justify-content-between align-items-center">
-        <h5 class="mb-0">Riwayat Transaksi Terbaru</h5>
-    </div>
-    <div class="card-body p-0">
-        <div class="table-responsive">
-            <table class="table table-hover mb-0 align-middle">
-                <thead class="table-light">
-                    <tr>
-                        <th>Tanggal</th>
-                        <th>Jenis</th>
-                        <th>Barang</th>
-                        <th>Pelanggan / Supplier</th>
-                        <th class="text-end">Jumlah</th>
-                        <th class="text-end">Total</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for item in riwayat_terbaru %}
-                    <tr>
-                        <td>{{ item.tanggal }}</td>
-                        <td>
-                            {% if item.jenis == 'penjualan' %}
-                                <span class="badge bg-success">Penjualan</span>
-                            {% else %}
-                                <span class="badge bg-primary">Pembelian</span>
-                            {% endif %}
-                        </td>
-                        <td>{{ item.nama_barang }}</td>
-                        <td>{{ item.nama_orang }}</td>
-                        <td class="text-end">{{ item.jumlah }}</td>
-                        <td class="text-end">Rp {{ "{:,}".format(item.total) }}</td>
-                    </tr>
-                    {% else %}
-                    <tr>
-                        <td colspan="6" class="text-center text-muted py-4">Belum ada transaksi tercatat.</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+        <div class="bg-surface border border-border rounded-lg p-4 shadow-sm">
+            <div class="flex items-center justify-between">
+                <p class="text-xs font-semibold uppercase tracking-wider text-text-secondary">Transaksi Hari Ini</p>
+                <span class="w-8 h-8 rounded-md bg-neutral-100 text-text-secondary flex items-center justify-center">
+                    <i data-lucide="receipt" class="w-4 h-4" aria-hidden="true"></i>
+                </span>
+            </div>
+            <p class="mt-2 text-2xl font-bold tabular-nums text-text-primary">{{ transaksi_hari_ini }}</p>
+            <p class="mt-1 text-xs text-text-secondary tabular-nums">Total penjualan: {{ total_penjualan }} faktur</p>
         </div>
+
+        <div class="bg-surface border border-border rounded-lg p-4 shadow-sm">
+            <div class="flex items-center justify-between">
+                <p class="text-xs font-semibold uppercase tracking-wider text-text-secondary">Nilai Persediaan</p>
+                <span class="w-8 h-8 rounded-md bg-neutral-100 text-text-secondary flex items-center justify-center">
+                    <i data-lucide="boxes" class="w-4 h-4" aria-hidden="true"></i>
+                </span>
+            </div>
+            <p class="mt-2 text-2xl font-bold tabular-nums text-text-primary">Rp {{ "{:,}".format(nilai_persediaan) }}</p>
+            <p class="mt-1 text-xs text-text-secondary tabular-nums">{{ total_barang }} jenis &bull; {{ total_stok }} unit</p>
+        </div>
+
+        <div class="bg-surface border border-border rounded-lg p-4 shadow-sm">
+            <div class="flex items-center justify-between">
+                <p class="text-xs font-semibold uppercase tracking-wider text-text-secondary">Stok Menipis</p>
+                <span class="w-8 h-8 rounded-md {{ 'bg-amber-50 text-warning' if jumlah_stok_menipis > 0 else 'bg-green-50 text-success' }} flex items-center justify-center">
+                    <i data-lucide="alert-triangle" class="w-4 h-4" aria-hidden="true"></i>
+                </span>
+            </div>
+            <p class="mt-2 text-2xl font-bold tabular-nums {{ 'text-warning' if jumlah_stok_menipis > 0 else 'text-success' }}">
+                {{ jumlah_stok_menipis }}
+            </p>
+            <p class="mt-1 text-xs text-text-secondary">Barang dengan stok &le; stok min</p>
+        </div>
+    </section>
+
+    {# Layout 2 Kolom: Transaksi Terbaru (Kiri) + Peringatan Stok Menipis (Kanan) #}
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <section aria-label="Transaksi Terbaru" class="lg:col-span-8 bg-surface border border-border rounded-lg shadow-sm overflow-hidden">
+            <div class="px-4 py-3 border-b border-border flex items-center justify-between gap-2">
+                <h2 class="text-sm font-semibold text-text-primary">Transaksi Terbaru</h2>
+                <a href="{{ url_for('riwayat_transaksi', jenis='penjualan') }}" class="inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:underline">
+                    <span>Lihat semua</span>
+                    <i data-lucide="arrow-right" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+                </a>
+            </div>
+            {% if not riwayat_terbaru %}
+            <div class="p-4">
+                {{ ui.empty_state('Belum Ada Transaksi', 'Transaksi penjualan dan pembelian terbaru akan tampil di sini.', icon='receipt') }}
+            </div>
+            {% else %}
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-neutral-50 border-b border-border text-xs uppercase tracking-wider text-text-secondary">
+                        <tr>
+                            <th class="px-3 py-3 font-semibold">Faktur</th>
+                            <th class="px-3 py-3 font-semibold">Jenis</th>
+                            <th class="px-3 py-3 font-semibold">Pelanggan / Supplier</th>
+                            <th class="px-3 py-3 font-semibold text-right">Qty</th>
+                            <th class="px-3 py-3 font-semibold text-right">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-border">
+                        {% for item in riwayat_terbaru %}
+                        <tr
+                            data-href="{{ url_for('transaksi_detail', jenis=item.jenis, id_transaksi=item.id) }}"
+                            class="cursor-pointer group hover:bg-neutral-50 transition-colors duration-150"
+                        >
+                            <td class="px-3 py-3 whitespace-nowrap">
+                                <a href="{{ url_for('transaksi_detail', jenis=item.jenis, id_transaksi=item.id) }}" class="font-semibold text-primary-600 hover:underline">
+                                    {{ item.no_faktur }}
+                                </a>
+                                <div class="text-xs text-text-secondary">{{ item.tanggal }}</div>
+                            </td>
+                            <td class="px-3 py-3 whitespace-nowrap">
+                                {{ ui.badge('Penjualan' if item.jenis == 'penjualan' else 'Pembelian', variant='success' if item.jenis == 'penjualan' else 'primary') }}
+                            </td>
+                            <td class="px-3 py-3 text-text-primary">{{ item.nama_orang }}</td>
+                            <td class="px-3 py-3 text-right tabular-nums whitespace-nowrap text-text-primary">{{ item.jumlah }}</td>
+                            <td class="px-3 py-3 text-right tabular-nums whitespace-nowrap font-semibold text-text-primary">Rp {{ "{:,}".format(item.total) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+        </section>
+
+        <section aria-label="Peringatan Stok Menipis" class="lg:col-span-4 bg-surface border border-border rounded-lg shadow-sm overflow-hidden">
+            <div class="px-4 py-3 border-b border-border flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <h2 class="text-sm font-semibold text-text-primary">Peringatan Stok Menipis</h2>
+                    {{ ui.badge(jumlah_stok_menipis|string, variant='warning' if jumlah_stok_menipis > 0 else 'success') }}
+                </div>
+                <a href="{{ url_for('masterbarang') }}" class="inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:underline">
+                    <span>Kelola</span>
+                    <i data-lucide="arrow-right" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+                </a>
+            </div>
+            {% if not daftar_stok_menipis %}
+            <div class="p-4">
+                {{ ui.empty_state('Semua Stok Aman', 'Tidak ada barang dengan stok menipis saat ini.', icon='check-circle-2') }}
+            </div>
+            {% else %}
+            <ul class="divide-y divide-border">
+                {% for b in daftar_stok_menipis %}
+                <li class="px-4 py-3 flex items-center justify-between gap-3 hover:bg-neutral-50">
+                    <div class="min-w-0">
+                        <p class="text-sm font-medium text-text-primary truncate">{{ b.nama }}</p>
+                        <p class="text-xs text-text-secondary truncate">{{ b.kode_barang }}{% if b.merk %} &bull; {{ b.merk }}{% endif %}</p>
+                    </div>
+                    {{ ui.badge('Stok: ' ~ b.stok ~ ' / Min ' ~ b.stok_min, variant='danger' if b.stok == 0 else 'warning') }}
+                </li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+        </section>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    document.querySelectorAll('tr[data-href]').forEach(function (row) {
+        row.addEventListener('click', function (e) {
+            if (e.target.closest('a, button')) return;
+            const sel = window.getSelection ? window.getSelection().toString() : '';
+            if (sel) return;
+            window.location.href = row.dataset.href;
+        });
+    });
+})();
+</script>
 {% endblock %}

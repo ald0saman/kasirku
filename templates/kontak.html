@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% import 'components.html' as ui %}
 
-{% block title %}Master {{ label|title }} — Kasir OOP Toko{% endblock %}
+{% block title %}Master {{ label|title }} — KasirKu{% endblock %}
 
 {% block content %}
 {% set is_admin = current_user and current_user.role == 'admin' %}
@@ -11,11 +11,8 @@
             <h1 class="text-xl font-bold text-text-primary">Master {{ label|title }}</h1>
             <p class="text-sm text-text-secondary mt-0.5">Kelola data kontak {{ label }} untuk transaksi toko.</p>
         </div>
-        <button
-            type="button"
-            data-modal-open="modal-tambah-kontak"
-            class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-md text-sm font-semibold bg-primary-600 text-white hover:bg-primary-700 transition-colors duration-150"
-        >
+        <button type="button" data-modal-open="modal-tambah-kontak"
+            class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-md text-sm font-semibold bg-primary-600 text-white hover:bg-primary-700 transition-colors duration-150">
             <i data-lucide="plus" class="w-4 h-4" aria-hidden="true"></i>
             <span>Tambah {{ label|title }}</span>
         </button>
@@ -25,20 +22,18 @@
     <form method="get" action="{{ url_for('master' + label) }}" class="flex flex-col sm:flex-row gap-2">
         <div class="relative flex-1">
             <label for="cari-kontak" class="sr-only">Cari {{ label }} berdasarkan nama atau telepon</label>
-            <i data-lucide="search" class="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true"></i>
-            <input
-                id="cari-kontak"
-                type="search"
-                name="q"
-                value="{{ q or '' }}"
+            <i data-lucide="search"
+                class="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"></i>
+            <input id="cari-kontak" type="search" name="q" value="{{ q or '' }}"
                 placeholder="Cari nama atau telepon {{ label }}..."
-                class="w-full min-h-[40px] pl-9 pr-3 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary focus:border-primary-600 focus:outline-none"
-            >
+                class="w-full min-h-[40px] pl-9 pr-3 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary focus:border-primary-600 focus:outline-none">
         </div>
         <div class="flex gap-2">
             {{ ui.button('Cari', type='submit', variant='secondary', size='md', icon='search') }}
             {% if q %}
-            <a href="{{ url_for('master' + label) }}" class="inline-flex items-center justify-center min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold text-text-secondary bg-surface border border-neutral-300 hover:bg-neutral-100">Reset</a>
+            <a href="{{ url_for('master' + label) }}"
+                class="inline-flex items-center justify-center min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold text-text-secondary bg-surface border border-neutral-300 hover:bg-neutral-100">Reset</a>
             {% endif %}
         </div>
     </form>
@@ -61,24 +56,25 @@
                 <tbody class="divide-y divide-border">
                     {% for item in data %}
                     <tr class="hover:bg-neutral-50 transition-colors duration-150">
-                        <td class="px-4 py-3 font-medium text-text-primary">{{ item.nama }}</td>
+                        <td class="px-4 py-3 font-medium text-text-primary">
+                            <span class="inline-flex items-center gap-2">
+                                <span>{{ item.nama }}</span>
+                                {% if item.is_default|default(False) %}
+                                {{ ui.badge('Default', 'primary') }}
+                                {% endif %}
+                            </span>
+                        </td>
                         <td class="px-4 py-3 tabular-nums text-text-secondary">{{ item.telepon or '-' }}</td>
                         <td class="px-4 py-3 text-text-secondary hidden sm:table-cell">{{ item.alamat or '-' }}</td>
                         {% if is_admin %}
                         <td class="px-4 py-3 text-right">
                             <div class="inline-flex items-center gap-1.5">
-                                <button
-                                    type="button"
-                                    data-modal-open="modal-edit-kontak-{{ item.id }}"
-                                    class="inline-flex items-center justify-center min-h-[32px] px-3 py-1.5 rounded-md text-xs font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100"
-                                >
+                                <button type="button" data-modal-open="modal-edit-kontak-{{ item.id }}"
+                                    class="inline-flex items-center justify-center min-h-[32px] px-3 py-1.5 rounded-md text-xs font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">
                                     Ubah
                                 </button>
-                                <button
-                                    type="button"
-                                    data-modal-open="modal-hapus-kontak-{{ item.id }}"
-                                    class="inline-flex items-center justify-center min-h-[32px] px-3 py-1.5 rounded-md text-xs font-semibold bg-error text-white hover:opacity-90"
-                                >
+                                <button type="button" data-modal-open="modal-hapus-kontak-{{ item.id }}"
+                                    class="inline-flex items-center justify-center min-h-[32px] px-3 py-1.5 rounded-md text-xs font-semibold bg-error text-white hover:opacity-90">
                                     Hapus
                                 </button>
                             </div>
@@ -89,78 +85,168 @@
                 </tbody>
             </table>
         </div>
+        {% if paginasi is defined and paginasi.total > 0 %}
+        <div class="px-4 py-3 border-t border-border bg-neutral-50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-text-secondary">
+            <span>
+                Halaman <strong class="text-text-primary">{{ paginasi.page }}</strong> dari <strong class="text-text-primary">{{ paginasi.total_pages }}</strong>
+                &bull; Total <strong class="text-text-primary">{{ "{:,}".format(paginasi.total) }}</strong> {{ label }}
+            </span>
+            <div class="flex items-center gap-2">
+                {% if paginasi.page > 1 %}
+                <a
+                    href="{{ url_for('master' + label, page=paginasi.page - 1, q=q or None) }}"
+                    class="inline-flex items-center gap-1 min-h-[36px] px-3 rounded-md font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100"
+                >
+                    <i data-lucide="chevron-left" class="w-4 h-4" aria-hidden="true"></i>
+                    <span>Sebelumnya</span>
+                </a>
+                {% endif %}
+                <form method="get" action="{{ url_for('master' + label) }}" class="inline-flex items-center gap-1.5">
+                    {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+                    <label for="kontak-select-page" class="sr-only">Pilih halaman</label>
+                    <select
+                        id="kontak-select-page"
+                        name="page"
+                        onchange="this.form.submit()"
+                        class="min-h-[36px] px-2.5 rounded-md border border-neutral-300 bg-surface text-xs font-semibold text-text-primary focus:border-primary-600 focus:outline-none"
+                    >
+                        {% for p in range(1, paginasi.total_pages + 1) %}
+                        <option value="{{ p }}" {{ 'selected' if p == paginasi.page else '' }}>{{ p }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+                {% if paginasi.page < paginasi.total_pages %}
+                <a
+                    href="{{ url_for('master' + label, page=paginasi.page + 1, q=q or None) }}"
+                    class="inline-flex items-center gap-1 min-h-[36px] px-3 rounded-md font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100"
+                >
+                    <span>Berikutnya</span>
+                    <i data-lucide="chevron-right" class="w-4 h-4" aria-hidden="true"></i>
+                </a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
     </div>
     {% else %}
-        {% if q %}
-            {{ ui.empty_state('Data tidak ditemukan', 'Tidak ada ' ~ label ~ ' yang cocok dengan pencarian "' ~ q ~ '".', icon='search-x', cta_label='Reset Pencarian', cta_href=url_for('master' + label)) }}
-        {% else %}
-            {{ ui.empty_state('Belum ada data ' ~ label, 'Klik + Tambah ' ~ (label|title) ~ ' untuk mulai menambahkan data.', icon='users') }}
-        {% endif %}
+    {% if q %}
+    {{ ui.empty_state('Data tidak ditemukan', 'Tidak ada ' ~ label ~ ' yang cocok dengan pencarian "' ~ q ~ '".',
+    icon='search-x', cta_label='Reset Pencarian', cta_href=url_for('master' + label)) }}
+    {% else %}
+    {{ ui.empty_state('Belum ada data ' ~ label, 'Klik + Tambah ' ~ (label|title) ~ ' untuk mulai menambahkan data.',
+    icon='users') }}
+    {% endif %}
     {% endif %}
 </div>
 
 {# Modal Tambah Kontak #}
 {% call ui.modal('modal-tambah-kontak', 'Tambah ' ~ (label|title), padded=False) %}
-    <form action="{{ url_for('master' + label) }}" method="post">
-        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-        <div class="p-5 space-y-4">
+<form action="{{ url_for('master' + label) }}" method="post">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <div class="p-5 space-y-4">
         <div>
             <label for="add-kontak-nama" class="block text-sm font-medium text-text-primary mb-1">Nama</label>
-            <input id="add-kontak-nama" type="text" name="nama" maxlength="100" required class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
+            <input id="add-kontak-nama" type="text" name="nama" maxlength="100" required
+                class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
         </div>
         <div>
             <label for="add-kontak-telepon" class="block text-sm font-medium text-text-primary mb-1">Telepon</label>
-            <input id="add-kontak-telepon" type="text" name="telepon" maxlength="25" class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
+            <input id="add-kontak-telepon" type="text" name="telepon" maxlength="25"
+                class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
         </div>
         <div>
             <label for="add-kontak-alamat" class="block text-sm font-medium text-text-primary mb-1">Alamat</label>
-            <input id="add-kontak-alamat" type="text" name="alamat" maxlength="255" class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
+            <input id="add-kontak-alamat" type="text" name="alamat" maxlength="255"
+                class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
         </div>
+        <div class="pt-1">
+            <label class="inline-flex items-start gap-2.5 cursor-pointer">
+                <input type="checkbox" id="add-kontak-default" name="is_default" value="1"
+                    class="mt-0.5 rounded border-neutral-300 text-primary-600 focus:ring-primary-600">
+                <span>
+                    <span class="block text-sm font-medium text-text-primary">Jadikan {{ label }} default</span>
+                    <span class="block text-xs text-text-secondary">Hanya satu {{ label }} yang dapat menjadi default;
+                        {{ label }} default sebelumnya otomatis digantikan.</span>
+                </span>
+            </label>
         </div>
-        <div class="px-5 py-4 border-t border-border flex justify-end gap-2">
-            <button type="button" data-modal-close="modal-tambah-kontak" class="min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">Batal</button>
-            <button type="submit" class="min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold bg-primary-600 text-white hover:bg-primary-700">Simpan {{ label|title }}</button>
-        </div>
-    </form>
+    </div>
+    <div class="px-5 py-4 border-t border-border flex justify-end gap-2">
+        <button type="button" data-modal-close="modal-tambah-kontak"
+            class="min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">Batal</button>
+        <button type="submit"
+            class="min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold bg-primary-600 text-white hover:bg-primary-700">Simpan
+            {{ label|title }}</button>
+    </div>
+</form>
 {% endcall %}
 
 {% if is_admin %}
-    {% for item in data %}
-    {% call ui.modal('modal-edit-kontak-' ~ item.id, 'Ubah ' ~ (label|title) ~ ': ' ~ item.nama, padded=False) %}
-        <form action="{{ url_for('ubah_kontak', jenis=label, id_kontak=item.id) }}" method="post">
-            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-            <div class="p-5 space-y-4">
-            <div>
-                <label for="edit-kontak-nama-{{ item.id }}" class="block text-sm font-medium text-text-primary mb-1">Nama</label>
-                <input id="edit-kontak-nama-{{ item.id }}" type="text" name="nama" maxlength="100" value="{{ item.nama }}" required class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
-            </div>
-            <div>
-                <label for="edit-kontak-telepon-{{ item.id }}" class="block text-sm font-medium text-text-primary mb-1">Telepon</label>
-                <input id="edit-kontak-telepon-{{ item.id }}" type="text" name="telepon" maxlength="25" value="{{ item.telepon }}" class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
-            </div>
-            <div>
-                <label for="edit-kontak-alamat-{{ item.id }}" class="block text-sm font-medium text-text-primary mb-1">Alamat</label>
-                <input id="edit-kontak-alamat-{{ item.id }}" type="text" name="alamat" maxlength="255" value="{{ item.alamat }}" class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
-            </div>
-            </div>
-            <div class="px-5 py-4 border-t border-border flex justify-end gap-2">
-                <button type="button" data-modal-close="modal-edit-kontak-{{ item.id }}" class="min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">Batal</button>
-                <button type="submit" class="min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold bg-primary-600 text-white hover:bg-primary-700">Simpan Perubahan</button>
-            </div>
-        </form>
-    {% endcall %}
+{% for item in data %}
+{% call ui.modal('modal-edit-kontak-' ~ item.id, 'Ubah ' ~ (label|title) ~ ': ' ~ item.nama, padded=False) %}
+<form action="{{ url_for('ubah_kontak', jenis=label, id_kontak=item.id) }}" method="post">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <div class="p-5 space-y-4">
+        <div>
+            <label for="edit-kontak-nama-{{ item.id }}"
+                class="block text-sm font-medium text-text-primary mb-1">Nama</label>
+            <input id="edit-kontak-nama-{{ item.id }}" type="text" name="nama" maxlength="100" value="{{ item.nama }}"
+                required
+                class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
+        </div>
+        <div>
+            <label for="edit-kontak-telepon-{{ item.id }}"
+                class="block text-sm font-medium text-text-primary mb-1">Telepon</label>
+            <input id="edit-kontak-telepon-{{ item.id }}" type="text" name="telepon" maxlength="25"
+                value="{{ item.telepon }}"
+                class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
+        </div>
+        <div>
+            <label for="edit-kontak-alamat-{{ item.id }}"
+                class="block text-sm font-medium text-text-primary mb-1">Alamat</label>
+            <input id="edit-kontak-alamat-{{ item.id }}" type="text" name="alamat" maxlength="255"
+                value="{{ item.alamat }}"
+                class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
+        </div>
+        <div class="pt-1">
+            <label class="inline-flex items-start gap-2.5 cursor-pointer">
+                <input type="checkbox" id="edit-kontak-default-{{ item.id }}" name="is_default" value="1" {{ 'checked'
+                    if item.is_default|default(False) else '' }}
+                    class="mt-0.5 rounded border-neutral-300 text-primary-600 focus:ring-primary-600">
+                <span>
+                    <span class="block text-sm font-medium text-text-primary">Jadikan {{ label }} default</span>
+                    <span class="block text-xs text-text-secondary">Hanya satu {{ label }} yang dapat menjadi default;
+                        {{ label }} default sebelumnya otomatis digantikan.</span>
+                </span>
+            </label>
+        </div>
+    </div>
+    <div class="px-5 py-4 border-t border-border flex justify-end gap-2">
+        <button type="button" data-modal-close="modal-edit-kontak-{{ item.id }}"
+            class="min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">Batal</button>
+        <button type="submit"
+            class="min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold bg-primary-600 text-white hover:bg-primary-700">Simpan
+            Perubahan</button>
+    </div>
+</form>
+{% endcall %}
 
-    {% call ui.modal('modal-hapus-kontak-' ~ item.id, 'Konfirmasi Hapus ' ~ (label|title), padded=False) %}
-        <p class="p-5 text-sm text-text-secondary">
-            Yakin ingin menghapus {{ label }} <strong class="text-text-primary">{{ item.nama }}</strong>? Tindakan ini tidak dapat dibatalkan.
-        </p>
-        <form action="{{ url_for('hapus_kontak', jenis=label, id_kontak=item.id) }}" method="post" class="px-5 py-4 border-t border-border flex justify-end gap-2">
-            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-            <button type="button" data-modal-close="modal-hapus-kontak-{{ item.id }}" class="min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">Batal</button>
-            <button type="submit" class="min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold bg-error text-white hover:opacity-90">Ya, Hapus</button>
-        </form>
-    {% endcall %}
-    {% endfor %}
+{% call ui.modal('modal-hapus-kontak-' ~ item.id, 'Konfirmasi Hapus ' ~ (label|title), padded=False) %}
+<p class="p-5 text-sm text-text-secondary">
+    Yakin ingin menghapus {{ label }} <strong class="text-text-primary">{{ item.nama }}</strong>? Tindakan ini tidak
+    dapat dibatalkan.
+</p>
+<form action="{{ url_for('hapus_kontak', jenis=label, id_kontak=item.id) }}" method="post"
+    class="px-5 py-4 border-t border-border flex justify-end gap-2">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <button type="button" data-modal-close="modal-hapus-kontak-{{ item.id }}"
+        class="min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">Batal</button>
+    <button type="submit"
+        class="min-h-[40px] px-4 py-2 rounded-md text-sm font-semibold bg-error text-white hover:opacity-90">Ya,
+        Hapus</button>
+</form>
+{% endcall %}
+{% endfor %}
 {% endif %}
 {% endblock %}
 

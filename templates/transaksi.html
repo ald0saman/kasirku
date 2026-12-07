@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% import 'components.html' as ui %}
 
-{% block title %}{{ 'Penjualan' if jenis == 'penjualan' else 'Pembelian' }} — Kasir OOP Toko{% endblock %}
+{% block title %}{{ 'Penjualan' if jenis == 'penjualan' else 'Pembelian' }} — KasirKu{% endblock %}
 
 {% block content %}
 <div class="space-y-6 pb-20 lg:pb-0">
@@ -22,12 +22,21 @@
                 <i data-lucide="receipt" class="w-4 h-4 text-primary-600" aria-hidden="true"></i>
                 <span>Riwayat {{ jenis|title }}</span>
             </a>
-            <span class="inline-flex items-center gap-1.5 text-xs font-medium text-text-secondary bg-surface border border-border rounded-sm px-3 py-1.5">
-                <i data-lucide="keyboard" class="w-4 h-4 text-primary-600" aria-hidden="true"></i>
-                <span>Tekan <kbd class="font-mono font-semibold">Enter</kbd> pada pencarian untuk tambah cepat</span>
-            </span>
         </div>
     </div>
+
+    {% if jenis == 'penjualan' and not active_shift %}
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-4 py-3 rounded-lg bg-amber-50 border border-warning/30 text-sm">
+        <div class="flex items-center gap-2 text-text-primary">
+            <i data-lucide="alert-triangle" class="w-4 h-4 text-warning shrink-0" aria-hidden="true"></i>
+            <span>Anda belum membuka shift kasir hari ini. Transaksi tetap bisa diproses, atau buka shift untuk rekonsiliasi laci.</span>
+        </div>
+        <a href="{{ url_for('shift_page') }}" class="inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:underline whitespace-nowrap">
+            <span>Buka Shift Sekarang</span>
+            <i data-lucide="arrow-right" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+        </a>
+    </div>
+    {% endif %}
 
     {# Split-pane Desktop: Katalog Kiri (7/12 ~ 58%) + Keranjang Kanan (5/12 ~ 42%) #}
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -76,7 +85,7 @@
                         {% endif %}
                     </div>
                     <div class="flex items-center justify-between pt-2 border-t border-border">
-                        <span class="text-sm font-bold text-text-primary tabular-nums">Rp {{ "{:,}".format(harga) }}</span>
+                        <span class="text-sm font-bold text-text-primary tabular-nums whitespace-nowrap">Rp {{ "{:,}".format(harga) }}</span>
                         <button
                             type="button"
                             data-add-cart="{{ b.id }}"
@@ -112,19 +121,62 @@
                 </button>
             </div>
 
-            {# Pelanggan / Supplier #}
-            <div>
-                <label for="pos-orang-id" class="block text-xs font-semibold text-text-secondary mb-1">
+            {# Pelanggan / Supplier (searchable combobox) #}
+            <div class="relative" id="pos-orang-combobox">
+                <label for="pos-orang-search" class="block text-xs font-semibold text-text-secondary mb-1">
                     {{ 'Pelanggan' if jenis == 'penjualan' else 'Supplier' }}
                 </label>
-                <select
-                    id="pos-orang-id"
-                    class="w-full min-h-[40px] px-3 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary focus:border-primary-600 focus:outline-none"
+                {% set ns_awal = namespace(id_def=None) %}
+                {% for o in orang %}
+                    {% if o.is_default|default(False) and ns_awal.id_def is none %}
+                        {% set ns_awal.id_def = o.id %}
+                    {% endif %}
+                {% endfor %}
+                {% set orang_awal_id = ns_awal.id_def if ns_awal.id_def is not none else ((orang | map(attribute='id') | min) if (orang and jenis == 'penjualan') else (orang[0].id if orang else '')) %}
+                {% set ns_orang = namespace(label_awal='') %}
+                {% for o in orang %}
+                    {% if o.id == orang_awal_id %}
+                        {% set ns_orang.label_awal = o.nama ~ (' (' ~ o.telepon ~ ')' if o.telepon and o.telepon != '-' else '') %}
+                    {% endif %}
+                {% endfor %}
+                <input type="hidden" id="pos-orang-id" value="{{ orang_awal_id }}">
+                <div class="relative">
+                    <input
+                        id="pos-orang-search"
+                        type="text"
+                        autocomplete="off"
+                        value="{{ ns_orang.label_awal }}"
+                        data-selected-label="{{ ns_orang.label_awal }}"
+                        placeholder="Ketik nama atau telepon {{ 'pelanggan' if jenis == 'penjualan' else 'supplier' }}..."
+                        aria-autocomplete="list"
+                        aria-expanded="false"
+                        aria-controls="pos-orang-list"
+                        class="w-full min-h-[40px] pl-3 pr-9 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary focus:border-primary-600 focus:outline-none"
+                    >
+                    <i data-lucide="chevrons-up-down" class="w-4 h-4 text-neutral-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true"></i>
+                </div>
+                <ul
+                    id="pos-orang-list"
+                    role="listbox"
+                    class="hidden absolute z-30 mt-1 w-full max-h-52 overflow-y-auto bg-surface border border-border rounded-md shadow-md divide-y divide-border text-sm"
                 >
                     {% for o in orang %}
-                    <option value="{{ o.id }}">{{ o.nama }}{% if o.telepon and o.telepon != '-' %} ({{ o.telepon }}){% endif %}</option>
+                    {% set o_label = o.nama ~ (' (' ~ o.telepon ~ ')' if o.telepon and o.telepon != '-' else '') %}
+                    <li
+                        role="option"
+                        data-orang-option
+                        data-id="{{ o.id }}"
+                        data-label="{{ o_label }}"
+                        data-search="{{ (o.nama ~ ' ' ~ (o.telepon or ''))|lower }}"
+                        class="px-3 py-2 cursor-pointer hover:bg-primary-50 hover:text-primary-600 {{ 'bg-primary-50 font-semibold text-primary-600' if o.id == orang_awal_id else 'text-text-primary' }}"
+                    >
+                        {{ o_label }}
+                    </li>
                     {% endfor %}
-                </select>
+                    <li id="pos-orang-empty" class="hidden px-3 py-2 text-xs text-text-secondary text-center">
+                        Tidak ada {{ 'pelanggan' if jenis == 'penjualan' else 'supplier' }} yang cocok.
+                    </li>
+                </ul>
             </div>
 
             {# Daftar Item Keranjang #}
@@ -154,7 +206,7 @@
                         <input id="pos-ppn-toggle" type="checkbox" class="w-4 h-4 accent-primary-600 rounded">
                         <span>Aktifkan PPN ({{ ppn_default|int }}%)</span>
                     </label>
-                    <span id="pos-ppn-nominal" class="text-sm tabular-nums text-text-secondary">Rp 0</span>
+                    <span id="pos-ppn-nominal" class="text-sm tabular-nums whitespace-nowrap text-text-secondary">Rp 0</span>
                 </div>
                 {% endif %}
 
@@ -168,17 +220,17 @@
             <div class="bg-neutral-50 border border-border rounded-md p-3 space-y-1.5 text-sm">
                 <div class="flex justify-between">
                     <span class="text-text-secondary">Subtotal</span>
-                    <span id="pos-subtotal" class="font-medium tabular-nums">Rp 0</span>
+                    <span id="pos-subtotal" class="font-medium tabular-nums whitespace-nowrap">Rp 0</span>
                 </div>
                 {% if jenis == 'penjualan' %}
                 <div class="flex justify-between">
                     <span class="text-text-secondary">Diskon</span>
-                    <span id="pos-diskon-display" class="font-medium tabular-nums text-error">- Rp 0</span>
+                    <span id="pos-diskon-display" class="font-medium tabular-nums whitespace-nowrap text-error">- Rp 0</span>
                 </div>
                 {% endif %}
                 <div class="flex justify-between pt-1.5 border-t border-border text-base font-bold text-text-primary">
                     <span>Grand Total</span>
-                    <span id="pos-grand-total" class="tabular-nums text-primary-600">Rp 0</span>
+                    <span id="pos-grand-total" class="tabular-nums whitespace-nowrap text-primary-600">Rp 0</span>
                 </div>
             </div>
 
@@ -208,7 +260,7 @@
 
                 <div class="flex items-center justify-between text-sm px-1">
                     <span class="text-text-secondary">Kembalian</span>
-                    <span id="pos-kembalian" class="font-bold tabular-nums text-text-primary">Rp 0</span>
+                    <span id="pos-kembalian" class="font-bold tabular-nums whitespace-nowrap text-text-primary">Rp 0</span>
                 </div>
 
                 <div id="pos-error-box" role="alert" aria-live="assertive" class="hidden p-3 rounded-md bg-red-50 border border-error/30 text-sm text-error"></div>
@@ -230,7 +282,7 @@
 <div id="pos-mobile-sticky" class="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-surface border-t border-border px-4 py-3 flex items-center justify-between gap-3 shadow-md">
     <div>
         <p class="text-xs text-text-secondary"><span id="pos-mobile-count">0</span> item di keranjang</p>
-        <p id="pos-mobile-total" class="text-base font-bold text-primary-600 tabular-nums">Rp 0</p>
+        <p id="pos-mobile-total" class="text-base font-bold text-primary-600 tabular-nums whitespace-nowrap">Rp 0</p>
     </div>
     <a
         href="#pos-cart-panel"
@@ -250,11 +302,11 @@
         <div class="bg-neutral-50 border border-border rounded-md p-3 space-y-1.5 text-sm">
             <div class="flex justify-between">
                 <span class="text-text-secondary">Grand Total</span>
-                <span id="sukses-grand-total" class="font-bold tabular-nums">Rp 0</span>
+                <span id="sukses-grand-total" class="font-bold tabular-nums whitespace-nowrap">Rp 0</span>
             </div>
             <div class="flex justify-between">
                 <span class="text-text-secondary">Kembalian</span>
-                <span id="sukses-kembalian" class="font-bold tabular-nums text-primary-600">Rp 0</span>
+                <span id="sukses-kembalian" class="font-bold tabular-nums whitespace-nowrap text-primary-600">Rp 0</span>
             </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -292,6 +344,74 @@
         var cartList = document.getElementById('pos-cart-list');
         var resetBtn = document.getElementById('pos-reset-btn');
         var orangSelect = document.getElementById('pos-orang-id');
+        var orangSearchEl = document.getElementById('pos-orang-search');
+        var orangListEl = document.getElementById('pos-orang-list');
+        var orangComboboxEl = document.getElementById('pos-orang-combobox');
+        var orangEmptyEl = document.getElementById('pos-orang-empty');
+        if (orangSearchEl && orangListEl && orangComboboxEl) {
+            var orangOptions = Array.prototype.slice.call(orangListEl.querySelectorAll('[data-orang-option]'));
+            function bukaOrangList(filterText) {
+                var q = String(filterText || '').trim().toLowerCase();
+                var visible = 0;
+                orangOptions.forEach(function (li) {
+                    var cocok = !q || (li.dataset.search || '').indexOf(q) !== -1;
+                    li.classList.toggle('hidden', !cocok);
+                    if (cocok) visible += 1;
+                });
+                if (orangEmptyEl) orangEmptyEl.classList.toggle('hidden', visible > 0);
+                orangListEl.classList.remove('hidden');
+                orangSearchEl.setAttribute('aria-expanded', 'true');
+            }
+            function tutupOrangList(pulihkanLabel) {
+                orangListEl.classList.add('hidden');
+                orangSearchEl.setAttribute('aria-expanded', 'false');
+                if (pulihkanLabel) {
+                    orangSearchEl.value = orangSearchEl.dataset.selectedLabel || '';
+                }
+            }
+            function pilihOrang(li) {
+                orangSelect.value = li.dataset.id || '';
+                orangSearchEl.value = li.dataset.label || '';
+                orangSearchEl.dataset.selectedLabel = li.dataset.label || '';
+                orangOptions.forEach(function (opt) {
+                    var aktif = opt === li;
+                    opt.classList.toggle('bg-primary-50', aktif);
+                    opt.classList.toggle('font-semibold', aktif);
+                    opt.classList.toggle('text-primary-600', aktif);
+                    opt.classList.toggle('text-text-primary', !aktif);
+                });
+                tutupOrangList(false);
+            }
+            orangSearchEl.addEventListener('focus', function () {
+                orangSearchEl.select();
+                bukaOrangList('');
+            });
+            orangSearchEl.addEventListener('input', function () {
+                bukaOrangList(orangSearchEl.value);
+            });
+            orangSearchEl.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    var terlihat = orangOptions.filter(function (li) {
+                        return !li.classList.contains('hidden');
+                    });
+                    if (terlihat.length === 1) {
+                        pilihOrang(terlihat[0]);
+                    }
+                }
+            });
+            orangOptions.forEach(function (li) {
+                li.addEventListener('mousedown', function (e) {
+                    e.preventDefault();
+                    pilihOrang(li);
+                });
+            });
+            document.addEventListener('click', function (e) {
+                if (!orangComboboxEl.contains(e.target)) {
+                    tutupOrangList(true);
+                }
+            });
+        }
         var diskonTipeEl = document.getElementById('pos-diskon-tipe');
         var diskonNilaiEl = document.getElementById('pos-diskon-nilai');
         var ppnToggleEl = document.getElementById('pos-ppn-toggle');
