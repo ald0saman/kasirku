@@ -22,10 +22,6 @@
                 <i data-lucide="receipt" class="w-4 h-4 text-primary-600" aria-hidden="true"></i>
                 <span>Riwayat {{ jenis|title }}</span>
             </a>
-            <span class="inline-flex items-center gap-1.5 text-xs font-medium text-text-secondary bg-surface border border-border rounded-sm px-3 py-1.5">
-                <i data-lucide="keyboard" class="w-4 h-4 text-primary-600" aria-hidden="true"></i>
-                <span>Tekan <kbd class="font-mono font-semibold">Enter</kbd> pada pencarian untuk tambah cepat</span>
-            </span>
         </div>
     </div>
 
@@ -35,8 +31,9 @@
             <i data-lucide="alert-triangle" class="w-4 h-4 text-warning shrink-0" aria-hidden="true"></i>
             <span>Anda belum membuka shift kasir hari ini. Transaksi tetap bisa diproses, atau buka shift untuk rekonsiliasi laci.</span>
         </div>
-        <a href="{{ url_for('shift_page') }}" class="text-xs font-semibold text-primary-600 hover:underline whitespace-nowrap">
-            Buka Shift Sekarang &rarr;
+        <a href="{{ url_for('shift_page') }}" class="inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:underline whitespace-nowrap">
+            <span>Buka Shift Sekarang</span>
+            <i data-lucide="arrow-right" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
         </a>
     </div>
     {% endif %}

@@ -265,6 +265,30 @@ class LaporanRepository:
                 stat_pembelian = cur.fetchone()
 
                 cur.execute(
+                    """SELECT COUNT(*) AS transaksi_hari_ini,
+                              COALESCE(SUM(grand_total), 0) AS omzet_hari_ini
+                       FROM penjualan
+                       WHERE DATE(tanggal) = CURDATE()"""
+                )
+                stat_hari_ini = cur.fetchone()
+
+                cur.execute(
+                    """SELECT COUNT(*) AS jumlah_stok_menipis
+                       FROM masterbarang
+                       WHERE stok <= stok_min"""
+                )
+                stat_stok_min = cur.fetchone()
+
+                cur.execute(
+                    """SELECT id, kode_barang, nama, merk, stok, stok_min
+                       FROM masterbarang
+                       WHERE stok <= stok_min
+                       ORDER BY stok ASC, id ASC
+                       LIMIT 10"""
+                )
+                daftar_stok_menipis = cur.fetchall()
+
+                cur.execute(
                     """SELECT 'penjualan' AS jenis, p.id, p.no_faktur, p.tanggal,
                               pl.nama AS nama_orang,
                               COALESCE(SUM(pd.jumlah), 0) AS jumlah,
@@ -297,6 +321,10 @@ class LaporanRepository:
                 'omzet_penjualan': int(stat_penjualan['omzet_penjualan']),
                 'total_pembelian': int(stat_pembelian['total_pembelian']),
                 'total_belanja': int(stat_pembelian['total_belanja']),
+                'omzet_hari_ini': int(stat_hari_ini['omzet_hari_ini']),
+                'transaksi_hari_ini': int(stat_hari_ini['transaksi_hari_ini']),
+                'jumlah_stok_menipis': int(stat_stok_min['jumlah_stok_menipis']),
+                'daftar_stok_menipis': daftar_stok_menipis,
                 'riwayat_terbaru': riwayat_terbaru,
             }
         finally:
