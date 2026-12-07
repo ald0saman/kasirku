@@ -15,7 +15,7 @@ WARNA_BORDER = colors.HexColor('#E2E8F0')
 WARNA_LATAR = colors.HexColor('#F8FAFC')
 
 TOKO_DEFAULT = {
-    'nama_toko': 'Toko Kasir OOP',
+    'nama_toko': 'KasirKu',
     'alamat': '-',
     'telepon': '-',
     'footer_struk': 'Terima kasih telah berbelanja',

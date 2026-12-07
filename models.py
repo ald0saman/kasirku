@@ -1,4 +1,4 @@
-"""Domain models dan validasi input untuk sistem POS OOP."""
+"""Domain models dan validasi input untuk sistem POS KasirKu."""
 import math
 from dataclasses import dataclass
 

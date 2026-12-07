@@ -108,13 +108,13 @@ def test_ekspor_sql_pengaturan_repo():
 
         def fetchall(self):
             if '`pengaturan_toko`' in self._last_sql:
-                return [{'id': 1, 'nama_toko': "Toko 'OOP'"}]
+                return [{'id': 1, 'nama_toko': "Toko 'KasirKu'"}]
             return []
 
     sql_dump = PengaturanRepository(_FakeDb(_SqlCursor())).ekspor_sql()
     assert 'SET FOREIGN_KEY_CHECKS=0;' in sql_dump
     assert 'DROP TABLE IF EXISTS `pengaturan_toko`;' in sql_dump
-    assert "INSERT INTO `pengaturan_toko` (`id`, `nama_toko`) VALUES (1, 'Toko \\'OOP\\'');" in sql_dump
+    assert "INSERT INTO `pengaturan_toko` (`id`, `nama_toko`) VALUES (1, 'Toko \\'KasirKu\\'');" in sql_dump
     assert 'SET FOREIGN_KEY_CHECKS=1;' in sql_dump
 
 
@@ -172,7 +172,7 @@ def test_routes_shift_pengaturan_backup_dan_audit(monkeypatch):
         def __init__(self):
             self.data = {
                 'id': 1,
-                'nama_toko': 'Toko Kasir OOP',
+                'nama_toko': 'KasirKu',
                 'alamat': 'Jl. Contoh 1',
                 'telepon': '08123',
                 'ppn_default': 11.0,

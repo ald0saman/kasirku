@@ -447,7 +447,7 @@ class LaporanRepository:
                 if row:
                     return row
                 return {
-                    'nama_toko': 'Toko Kasir OOP',
+                    'nama_toko': 'KasirKu',
                     'alamat': '-',
                     'telepon': '-',
                     'ppn_default': 11.0,
@@ -711,7 +711,7 @@ class PengaturanRepository:
                     return row
                 return {
                     'id': 1,
-                    'nama_toko': 'Toko Kasir OOP',
+                    'nama_toko': 'KasirKu',
                     'alamat': '-',
                     'telepon': '-',
                     'ppn_default': 11.0,
@@ -773,7 +773,7 @@ class PengaturanRepository:
         conn = self.db.connect()
         try:
             baris_sql = [
-                f"-- Backup Database Kasir OOP ({datetime.now().strftime('%Y-%m-%d %H:%M:%S')})",
+                f"-- Backup Database KasirKu ({datetime.now().strftime('%Y-%m-%d %H:%M:%S')})",
                 'SET FOREIGN_KEY_CHECKS=0;',
                 '',
             ]

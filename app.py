@@ -71,7 +71,7 @@ def _ambil_pengaturan_aman() -> dict:
     except Exception:
         return {
             'id': 1,
-            'nama_toko': 'Toko Kasir OOP',
+            'nama_toko': 'KasirKu',
             'alamat': '-',
             'telepon': '-',
             'ppn_default': 11.0,
@@ -663,7 +663,7 @@ def pengaturan_backup():
     return Response(
         sql_dump,
         mimetype='application/sql',
-        headers={'Content-Disposition': 'attachment; filename="backup-pos-oop.sql"'},
+        headers={'Content-Disposition': 'attachment; filename="backup-kasirku.sql"'},
     )
 
 

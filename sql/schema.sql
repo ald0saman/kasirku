@@ -1,8 +1,8 @@
-CREATE DATABASE IF NOT EXISTS pos_oop
+CREATE DATABASE IF NOT EXISTS kasirku
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 
-USE pos_oop;
+USE kasirku;
 
 CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -179,7 +179,7 @@ INSERT IGNORE INTO users (id, username, password_hash, nama_lengkap, role, is_ac
 (2, 'kasir', 'pbkdf2:sha256:1000000$53zL7DcxjpEaTEZz$23a7f2d25d124ff499891bc5aeec05e2f3b898c545427dfddd8c528eb3a96469', 'Kasir Toko', 'kasir', 1);
 
 INSERT IGNORE INTO pengaturan_toko (id, nama_toko, alamat, telepon, ppn_default, footer_struk) VALUES
-(1, 'Toko Kasir OOP', 'Jl. Contoh No. 1', '081234567890', 11.00, 'Terima kasih telah berbelanja');
+(1, 'KasirKu', 'Jl. Contoh No. 1', '081234567890', 11.00, 'Terima kasih telah berbelanja');
 
 INSERT IGNORE INTO masterpelanggan (id, nama, telepon, alamat) VALUES
 (1, 'Pelanggan Umum', '-', '-');

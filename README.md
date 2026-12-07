@@ -1,4 +1,4 @@
-# Sistem Kasir (POS) Universal OOP
+# KasirKu — Sistem Kasir (POS) Universal
 
 Aplikasi Point of Sale (POS) berbasis web untuk toko ritel (1 outlet) yang dibangun dengan Python, Flask, MySQL, dan arsitektur Object-Oriented Programming (OOP) berlapis (*Models, Repositories, Services*).
 
@@ -16,7 +16,7 @@ Aplikasi Point of Sale (POS) berbasis web untuk toko ritel (1 outlet) yang diban
 
 ## Struktur Folder
 ```text
-pos_oop/
+kasirku/
 ├── app.py                  # Entry point & controller route Flask
 ├── database.py             # Koneksi MySQL via PyMySQL (.env)
 ├── models.py               # Dataclass domain & validasi input
