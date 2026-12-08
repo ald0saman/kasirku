@@ -67,6 +67,13 @@
             </div>
         </div>
 
+        {% if jumlah_hold | default(0) > 0 %}
+        <div class="p-3 rounded-md bg-amber-50 border border-amber-300 text-xs text-amber-900 flex items-center justify-between gap-2">
+            <span>Masih ada <strong>{{ jumlah_hold }}</strong> transaksi tertahan di kasir yang belum dibayar atau dibatalkan.</span>
+            <a href="{{ url_for('transaksi_page', jenis='penjualan') }}" class="font-semibold underline whitespace-nowrap">Lihat di Kasir</a>
+        </div>
+        {% endif %}
+
         <form method="post" action="{{ url_for('shift_tutup') }}" id="form-tutup-shift" class="space-y-4">
             <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
             <div>

@@ -2,7 +2,7 @@
 from datetime import datetime
 from werkzeug.security import check_password_hash, generate_password_hash
 from database import Database
-from models import ItemKeranjang, ShiftKasir, User
+from models import ItemHold, ItemKeranjang, ShiftKasir, TransaksiHold, User
 from repositories import UserRepository
 
 METODE_BAYAR = ('Tunai', 'QRIS', 'Transfer', 'Debit')
@@ -584,6 +584,213 @@ class ShiftService:
                 'ekspektasi': ekspektasi,
                 'uang_fisik': uang_fisik,
                 'selisih': selisih,
+            }
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+
+class TransaksiHoldService:
+    """Service untuk menahan dan melanjutkan transaksi penjualan (Quick-Hold & Auto-Swap)."""
+
+    def __init__(self, db: Database):
+        self.db = db
+
+    @staticmethod
+    def _parse_items(items_raw: list) -> list[ItemHold]:
+        if not isinstance(items_raw, list) or not items_raw:
+            raise ValueError('Keranjang tidak boleh kosong untuk ditahan')
+        agregat: dict[int, int] = {}
+        for item in items_raw:
+            if not isinstance(item, dict):
+                raise ValueError('Format item keranjang tidak valid')
+            try:
+                barang_id = int(item.get('barang_id', 0))
+                qty = int(item.get('qty', item.get('jumlah', 0)))
+            except (TypeError, ValueError) as exc:
+                raise ValueError('ID barang dan jumlah harus berupa angka') from exc
+            if barang_id <= 0 or qty <= 0:
+                raise ValueError('ID barang dan jumlah minimal 1')
+            agregat[barang_id] = agregat.get(barang_id, 0) + qty
+        return [ItemHold(barang_id=bid, qty=qty) for bid, qty in agregat.items()]
+
+    @staticmethod
+    def _simpan_dalam_trx(cur, hold: TransaksiHold) -> dict:
+        cur.execute('SELECT id FROM masterpelanggan WHERE id=%s', (hold.pelanggan_id,))
+        if cur.fetchone() is None:
+            raise ValueError('Pelanggan tidak ditemukan')
+
+        barang_ids = [item.barang_id for item in hold.items]
+        placeholders = ','.join(['%s'] * len(barang_ids))
+        cur.execute(
+            f'SELECT id FROM masterbarang WHERE id IN ({placeholders})',
+            tuple(barang_ids),
+        )
+        ditemukan = {int(row['id']) for row in cur.fetchall()}
+        if len(ditemukan) != len(barang_ids):
+            raise ValueError('Sebagian barang di keranjang tidak ditemukan')
+
+        shift_id = hold.shift_id
+        if shift_id is None:
+            cur.execute(
+                """SELECT id FROM shift_kasir
+                   WHERE user_id=%s AND status='aktif'
+                   ORDER BY id DESC LIMIT 1""",
+                (hold.user_id,),
+            )
+            shift_row = cur.fetchone()
+            shift_id = int(shift_row['id']) if shift_row else None
+
+        label_final = hold.label.strip() or f"Antrean • {datetime.now().strftime('%H:%M')}"
+        cur.execute(
+            """INSERT INTO transaksi_hold
+                   (user_id, shift_id, pelanggan_id, label, diskon_tipe, diskon_nilai, catatan)
+               VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+            (
+                hold.user_id,
+                shift_id,
+                hold.pelanggan_id,
+                label_final[:80],
+                hold.diskon_tipe,
+                hold.diskon_nilai,
+                hold.catatan.strip(),
+            ),
+        )
+        hold_id = int(cur.lastrowid)
+        for item in hold.items:
+            cur.execute(
+                """INSERT INTO transaksi_hold_detail (hold_id, barang_id, qty)
+                   VALUES (%s, %s, %s)""",
+                (hold_id, item.barang_id, item.qty),
+            )
+        return {
+            'id': hold_id,
+            'label': label_final[:80],
+            'jumlah_item': len(hold.items),
+            'total_qty': sum(item.qty for item in hold.items),
+        }
+
+    def tahan(
+        self,
+        user_id: int,
+        pelanggan_id: int,
+        items_raw: list,
+        label: str = '',
+        diskon_tipe: str = 'nominal',
+        diskon_nilai: int = 0,
+        catatan: str = '',
+    ) -> dict:
+        """Simpan keranjang aktif ke antrean tertahan tanpa memotong stok."""
+        items = self._parse_items(items_raw)
+        hold = TransaksiHold(
+            user_id=user_id,
+            pelanggan_id=pelanggan_id,
+            items=items,
+            label=label,
+            diskon_tipe=diskon_tipe,
+            diskon_nilai=diskon_nilai,
+            catatan=catatan,
+        )
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                hasil = self._simpan_dalam_trx(cur, hold)
+            conn.commit()
+            return hasil
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    def lanjutkan(
+        self,
+        hold_id: int,
+        user_id: int,
+        keranjang_aktif: dict | None = None,
+    ) -> dict:
+        """Muat ulang transaksi tertahan dengan harga & stok terkini; auto-swap jika keranjang aktif terisi."""
+        if type(hold_id) is not int or hold_id <= 0:
+            raise ValueError('ID transaksi tertahan tidak valid')
+        if type(user_id) is not int or user_id <= 0:
+            raise ValueError('ID pengguna tidak valid')
+
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """SELECT * FROM transaksi_hold
+                       WHERE id=%s FOR UPDATE""",
+                    (hold_id,),
+                )
+                header = cur.fetchone()
+                if header is None:
+                    raise ValueError('Transaksi tertahan tidak ditemukan atau sudah diproses')
+
+                cur.execute(
+                    """SELECT d.barang_id, d.qty, b.kode_barang, b.nama, b.merk, b.harga_jual, b.stok
+                       FROM transaksi_hold_detail d
+                       INNER JOIN masterbarang b ON b.id = d.barang_id
+                       WHERE d.hold_id=%s
+                       ORDER BY d.id ASC""",
+                    (hold_id,),
+                )
+                detail_rows = cur.fetchall()
+
+                swapped = None
+                if isinstance(keranjang_aktif, dict) and keranjang_aktif.get('items'):
+                    items_swap = self._parse_items(keranjang_aktif['items'])
+                    hold_swap = TransaksiHold(
+                        user_id=user_id,
+                        pelanggan_id=int(keranjang_aktif.get('pelanggan_id') or 1),
+                        items=items_swap,
+                        label=str(keranjang_aktif.get('label') or ''),
+                        diskon_tipe=str(keranjang_aktif.get('diskon_tipe') or 'nominal'),
+                        diskon_nilai=int(keranjang_aktif.get('diskon_nilai') or 0),
+                        catatan=str(keranjang_aktif.get('catatan') or ''),
+                    )
+                    swapped = self._simpan_dalam_trx(cur, hold_swap)
+
+                cur.execute('DELETE FROM transaksi_hold WHERE id=%s', (hold_id,))
+
+                items_dimuat = []
+                peringatan = []
+                for row in detail_rows:
+                    stok = int(row['stok'])
+                    qty_diminta = int(row['qty'])
+                    if stok <= 0:
+                        peringatan.append(f"{row['nama']} stok habis (0), tidak dapat dimuat")
+                        continue
+                    qty_final = qty_diminta
+                    if qty_diminta > stok:
+                        qty_final = stok
+                        peringatan.append(
+                            f"Stok {row['nama']} tersisa {stok} (sebelumnya {qty_diminta})"
+                        )
+                    items_dimuat.append(
+                        {
+                            'id': int(row['barang_id']),
+                            'kode_barang': row['kode_barang'],
+                            'nama': row['nama'],
+                            'merk': row['merk'],
+                            'harga': int(row['harga_jual']),
+                            'stok': stok,
+                            'qty': qty_final,
+                        }
+                    )
+
+            conn.commit()
+            return {
+                'pelanggan_id': int(header['pelanggan_id']),
+                'diskon_tipe': header['diskon_tipe'],
+                'diskon_nilai': int(header['diskon_nilai']),
+                'catatan': header['catatan'] or '',
+                'label': header['label'] or '',
+                'items': items_dimuat,
+                'peringatan': peringatan,
+                'swapped': swapped,
             }
         except Exception:
             conn.rollback()

@@ -1139,6 +1139,8 @@ class PengaturanRepository:
         'pembelian_detail',
         'retur',
         'audit_logs',
+        'transaksi_hold',
+        'transaksi_hold_detail',
     )
 
     def __init__(self, db: Database):
@@ -1247,5 +1249,73 @@ class PengaturanRepository:
                     baris_sql.append('')
             baris_sql.append('SET FOREIGN_KEY_CHECKS=1;')
             return '\n'.join(baris_sql)
+        finally:
+            conn.close()
+
+
+class TransaksiHoldRepository:
+    """Repository baca/hapus untuk antrean transaksi penjualan yang ditahan."""
+
+    def __init__(self, db: Database):
+        self.db = db
+
+    def daftar(self) -> list[dict]:
+        """Ambil seluruh transaksi tertahan beserta estimasi total dari harga terkini."""
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """SELECT
+                           th.id,
+                           th.user_id,
+                           th.pelanggan_id,
+                           th.label,
+                           th.diskon_tipe,
+                           th.diskon_nilai,
+                           th.catatan,
+                           th.created_at,
+                           p.nama AS nama_pelanggan,
+                           u.nama_lengkap AS nama_kasir,
+                           COALESCE(SUM(d.qty), 0) AS total_qty,
+                           COUNT(d.id) AS jumlah_item,
+                           COALESCE(SUM(d.qty * b.harga_jual), 0) AS estimasi_subtotal
+                       FROM transaksi_hold th
+                       INNER JOIN masterpelanggan p ON p.id = th.pelanggan_id
+                       INNER JOIN users u ON u.id = th.user_id
+                       LEFT JOIN transaksi_hold_detail d ON d.hold_id = th.id
+                       LEFT JOIN masterbarang b ON b.id = d.barang_id
+                       GROUP BY th.id, th.user_id, th.pelanggan_id, th.label, th.diskon_tipe,
+                                th.diskon_nilai, th.catatan, th.created_at, p.nama, u.nama_lengkap
+                       ORDER BY th.created_at DESC, th.id DESC"""
+                )
+                return cur.fetchall()
+        finally:
+            conn.close()
+
+    def hitung(self) -> int:
+        """Hitung jumlah transaksi tertahan saat ini."""
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute('SELECT COUNT(*) AS total FROM transaksi_hold')
+                row = cur.fetchone()
+                return int(row['total']) if row else 0
+        finally:
+            conn.close()
+
+    def hapus(self, hold_id: int) -> bool:
+        """Hapus transaksi tertahan berdasarkan ID."""
+        if type(hold_id) is not int or hold_id <= 0:
+            raise ValueError('ID transaksi tertahan tidak valid')
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute('DELETE FROM transaksi_hold WHERE id=%s', (hold_id,))
+                terhapus = cur.rowcount > 0
+            conn.commit()
+            return terhapus
+        except Exception:
+            conn.rollback()
+            raise
         finally:
             conn.close()

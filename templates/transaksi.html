@@ -11,14 +11,13 @@
                 {{ 'Penjualan' if jenis == 'penjualan' else 'Transaksi Pembelian' }}
             </h1>
             <p class="text-sm text-text-secondary">
-                {{ 'Cari atau klik barang di sebelah kiri untuk menambahkan ke keranjang.' if jenis == 'penjualan' else 'Pilih barang kulakan dari supplier untuk menambah stok toko.' }}
+                {{ 'Cari atau klik barang di sebelah kiri untuk menambahkan ke keranjang.' if jenis == 'penjualan' else
+                'Pilih barang kulakan dari supplier untuk menambah stok toko.' }}
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-            <a
-                href="{{ url_for('riwayat_transaksi', jenis=jenis) }}"
-                class="inline-flex items-center justify-center gap-2 min-h-[40px] px-3 rounded-md text-xs font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100"
-            >
+            <a href="{{ url_for('riwayat_transaksi', jenis=jenis) }}"
+                class="inline-flex items-center justify-center gap-2 min-h-[40px] px-3 rounded-md text-xs font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">
                 <i data-lucide="receipt" class="w-4 h-4 text-primary-600" aria-hidden="true"></i>
                 <span>Riwayat {{ jenis|title }}</span>
             </a>
@@ -26,12 +25,15 @@
     </div>
 
     {% if jenis == 'penjualan' and not active_shift %}
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-4 py-3 rounded-lg bg-amber-50 border border-warning/30 text-sm">
+    <div
+        class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-4 py-3 rounded-lg bg-amber-50 border border-warning/30 text-sm">
         <div class="flex items-center gap-2 text-text-primary">
             <i data-lucide="alert-triangle" class="w-4 h-4 text-warning shrink-0" aria-hidden="true"></i>
-            <span>Anda belum membuka shift kasir hari ini. Transaksi tetap bisa diproses, atau buka shift untuk rekonsiliasi laci.</span>
+            <span>Anda belum membuka shift kasir hari ini. Transaksi tetap bisa diproses, atau buka shift untuk
+                rekonsiliasi laci.</span>
         </div>
-        <a href="{{ url_for('shift_page') }}" class="inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:underline whitespace-nowrap">
+        <a href="{{ url_for('shift_page') }}"
+            class="inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:underline whitespace-nowrap">
             <span>Buka Shift Sekarang</span>
             <i data-lucide="arrow-right" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
         </a>
@@ -44,30 +46,21 @@
         <section class="lg:col-span-7 bg-surface border border-border rounded-lg shadow-sm p-4 space-y-4">
             <div class="relative">
                 <label for="pos-search" class="sr-only">Cari kode atau nama barang</label>
-                <i data-lucide="search" class="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true"></i>
-                <input
-                    id="pos-search"
-                    type="search"
-                    autofocus
-                    autocomplete="off"
+                <i data-lucide="search"
+                    class="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"></i>
+                <input id="pos-search" type="search" autofocus autocomplete="off"
                     placeholder="Ketik kode atau nama barang, lalu tekan Enter..."
-                    class="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary focus:border-primary-600 focus:outline-none"
-                >
+                    class="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary focus:border-primary-600 focus:outline-none">
             </div>
 
             <div id="pos-catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[540px] overflow-y-auto pr-1">
                 {% for b in barang %}
                 {% set harga = b.harga_jual if jenis == 'penjualan' else b.harga_beli %}
-                {% set habis = (jenis == 'penjualan' and b.stok <= 0) %}
-                <div
-                    data-catalog-item
-                    data-id="{{ b.id }}"
-                    data-kode="{{ b.kode_barang }}"
-                    data-nama="{{ b.nama }}"
-                    data-harga="{{ harga }}"
+                {% set habis = (jenis == 'penjualan' and b.stok <= 0) %} <div data-catalog-item data-id="{{ b.id }}"
+                    data-kode="{{ b.kode_barang }}" data-nama="{{ b.nama }}" data-harga="{{ harga }}"
                     data-stok="{{ b.stok }}"
-                    class="border border-border rounded-md p-3 flex flex-col justify-between gap-2 transition-colors duration-150 {{ 'bg-neutral-50 opacity-70' if habis else 'bg-surface hover:border-primary-600' }}"
-                >
+                    class="border border-border rounded-md p-3 flex flex-col justify-between gap-2 transition-colors duration-150 {{ 'bg-neutral-50 opacity-70' if habis else 'bg-surface hover:border-primary-600' }}">
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0">
                             <p class="font-mono text-xs font-semibold text-primary-600">{{ b.kode_barang }}</p>
@@ -77,48 +70,49 @@
                             {% endif %}
                         </div>
                         {% if habis %}
-                            {{ ui.badge('Stok Habis', 'danger') }}
-                        {% elif b.stok <= b.stok_min %}
-                            {{ ui.badge('Stok: ' ~ b.stok, 'warning') }}
-                        {% else %}
-                            {{ ui.badge('Stok: ' ~ b.stok, 'neutral') }}
-                        {% endif %}
+                        {{ ui.badge('Stok Habis', 'danger') }}
+                        {% elif b.stok <= b.stok_min %} {{ ui.badge('Stok: ' ~ b.stok, ' warning') }} {% else %} {{
+                            ui.badge('Stok: ' ~ b.stok, ' neutral') }} {% endif %} </div>
+                            <div class="flex items-center justify-between pt-2 border-t border-border">
+                                <span class="text-sm font-bold text-text-primary tabular-nums whitespace-nowrap">Rp {{
+                                    "{:,}".format(harga) }}</span>
+                                <button type="button" data-add-cart="{{ b.id }}" {% if habis %}disabled{% endif %}
+                                    aria-label="Tambah {{ b.nama }} ke keranjang"
+                                    class="inline-flex items-center justify-center min-h-[40px] min-w-[40px] px-3 rounded-md text-xs font-semibold bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-150">
+                                    <i data-lucide="plus" class="w-4 h-4" aria-hidden="true"></i>
+                                </button>
+                            </div>
                     </div>
-                    <div class="flex items-center justify-between pt-2 border-t border-border">
-                        <span class="text-sm font-bold text-text-primary tabular-nums whitespace-nowrap">Rp {{ "{:,}".format(harga) }}</span>
-                        <button
-                            type="button"
-                            data-add-cart="{{ b.id }}"
-                            {% if habis %}disabled{% endif %}
-                            aria-label="Tambah {{ b.nama }} ke keranjang"
-                            class="inline-flex items-center justify-center min-h-[40px] min-w-[40px] px-3 rounded-md text-xs font-semibold bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-150"
-                        >
-                            <i data-lucide="plus" class="w-4 h-4" aria-hidden="true"></i>
-                        </button>
-                    </div>
-                </div>
-                {% endfor %}
+                    {% endfor %}
             </div>
 
             <div id="pos-catalog-empty" class="hidden">
-                {{ ui.empty_state('Barang tidak ditemukan', 'Tidak ada barang yang cocok dengan kata kunci pencarian.', icon='search-x') }}
+                {{ ui.empty_state('Barang tidak ditemukan', 'Tidak ada barang yang cocok dengan kata kunci pencarian.',
+                icon='search-x') }}
             </div>
         </section>
 
         {# Panel Kanan: Keranjang & Checkout #}
-        <section id="pos-cart-panel" class="lg:col-span-5 bg-surface border border-border rounded-lg shadow-sm p-4 space-y-4">
-            <div class="flex items-center justify-between border-b border-border pb-3">
+        <section id="pos-cart-panel"
+            class="lg:col-span-5 bg-surface border border-border rounded-lg shadow-sm p-4 space-y-4">
+            <div class="flex items-center justify-between border-b border-border pb-3 gap-2">
                 <h2 class="text-base font-bold text-text-primary flex items-center gap-2">
                     <i data-lucide="shopping-cart" class="w-4 h-4 text-primary-600" aria-hidden="true"></i>
                     <span>Keranjang</span>
                 </h2>
-                <button
-                    type="button"
-                    id="pos-reset-btn"
-                    class="min-h-[32px] px-3 rounded-md text-xs font-semibold border border-neutral-300 text-text-secondary hover:bg-neutral-100 hover:text-text-primary"
-                >
-                    Reset Keranjang
-                </button>
+                <div class="flex items-center gap-1.5">
+                    {% if jenis == 'penjualan' %}
+                    <button type="button" id="pos-hold-list-btn"
+                        class="min-h-[32px] px-2.5 rounded-md text-xs font-semibold border border-primary-600/30 bg-primary-50 text-primary-700 hover:bg-primary-100 inline-flex items-center gap-1">
+                        <i data-lucide="pause-circle" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                        <span>Tertahan (<span id="pos-hold-count">{{ jumlah_hold | default(0) }}</span>)</span>
+                    </button>
+                    {% endif %}
+                    <button type="button" id="pos-reset-btn"
+                        class="min-h-[32px] px-3 rounded-md text-xs font-semibold border border-neutral-300 text-text-secondary hover:bg-neutral-100 hover:text-text-primary">
+                        Reset Keranjang
+                    </button>
+                </div>
             </div>
 
             {# Pelanggan / Supplier (searchable combobox) #}
@@ -128,48 +122,37 @@
                 </label>
                 {% set ns_awal = namespace(id_def=None) %}
                 {% for o in orang %}
-                    {% if o.is_default|default(False) and ns_awal.id_def is none %}
-                        {% set ns_awal.id_def = o.id %}
-                    {% endif %}
+                {% if o.is_default|default(False) and ns_awal.id_def is none %}
+                {% set ns_awal.id_def = o.id %}
+                {% endif %}
                 {% endfor %}
-                {% set orang_awal_id = ns_awal.id_def if ns_awal.id_def is not none else ((orang | map(attribute='id') | min) if (orang and jenis == 'penjualan') else (orang[0].id if orang else '')) %}
+                {% set orang_awal_id = ns_awal.id_def if ns_awal.id_def is not none else ((orang | map(attribute='id') |
+                min) if (orang and jenis == 'penjualan') else (orang[0].id if orang else '')) %}
                 {% set ns_orang = namespace(label_awal='') %}
                 {% for o in orang %}
-                    {% if o.id == orang_awal_id %}
-                        {% set ns_orang.label_awal = o.nama ~ (' (' ~ o.telepon ~ ')' if o.telepon and o.telepon != '-' else '') %}
-                    {% endif %}
+                {% if o.id == orang_awal_id %}
+                {% set ns_orang.label_awal = o.nama ~ (' (' ~ o.telepon ~ ')' if o.telepon and o.telepon != '-' else '')
+                %}
+                {% endif %}
                 {% endfor %}
                 <input type="hidden" id="pos-orang-id" value="{{ orang_awal_id }}">
                 <div class="relative">
-                    <input
-                        id="pos-orang-search"
-                        type="text"
-                        autocomplete="off"
-                        value="{{ ns_orang.label_awal }}"
+                    <input id="pos-orang-search" type="text" autocomplete="off" value="{{ ns_orang.label_awal }}"
                         data-selected-label="{{ ns_orang.label_awal }}"
                         placeholder="Ketik nama atau telepon {{ 'pelanggan' if jenis == 'penjualan' else 'supplier' }}..."
-                        aria-autocomplete="list"
-                        aria-expanded="false"
-                        aria-controls="pos-orang-list"
-                        class="w-full min-h-[40px] pl-3 pr-9 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary focus:border-primary-600 focus:outline-none"
-                    >
-                    <i data-lucide="chevrons-up-down" class="w-4 h-4 text-neutral-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true"></i>
+                        aria-autocomplete="list" aria-expanded="false" aria-controls="pos-orang-list"
+                        class="w-full min-h-[40px] pl-3 pr-9 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary focus:border-primary-600 focus:outline-none">
+                    <i data-lucide="chevrons-up-down"
+                        class="w-4 h-4 text-neutral-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                        aria-hidden="true"></i>
                 </div>
-                <ul
-                    id="pos-orang-list"
-                    role="listbox"
-                    class="hidden absolute z-30 mt-1 w-full max-h-52 overflow-y-auto bg-surface border border-border rounded-md shadow-md divide-y divide-border text-sm"
-                >
+                <ul id="pos-orang-list" role="listbox"
+                    class="hidden absolute z-30 mt-1 w-full max-h-52 overflow-y-auto bg-surface border border-border rounded-md shadow-md divide-y divide-border text-sm">
                     {% for o in orang %}
                     {% set o_label = o.nama ~ (' (' ~ o.telepon ~ ')' if o.telepon and o.telepon != '-' else '') %}
-                    <li
-                        role="option"
-                        data-orang-option
-                        data-id="{{ o.id }}"
-                        data-label="{{ o_label }}"
+                    <li role="option" data-orang-option data-id="{{ o.id }}" data-label="{{ o_label }}"
                         data-search="{{ (o.nama ~ ' ' ~ (o.telepon or ''))|lower }}"
-                        class="px-3 py-2 cursor-pointer hover:bg-primary-50 hover:text-primary-600 {{ 'bg-primary-50 font-semibold text-primary-600' if o.id == orang_awal_id else 'text-text-primary' }}"
-                    >
+                        class="px-3 py-2 cursor-pointer hover:bg-primary-50 hover:text-primary-600 {{ 'bg-primary-50 font-semibold text-primary-600' if o.id == orang_awal_id else 'text-text-primary' }}">
                         {{ o_label }}
                     </li>
                     {% endfor %}
@@ -181,7 +164,8 @@
 
             {# Daftar Item Keranjang #}
             <div id="pos-cart-empty">
-                {{ ui.empty_state('Keranjang masih kosong', 'Keranjang masih kosong. Cari atau klik barang di sebelah kiri untuk memulai.', icon='shopping-bag') }}
+                {{ ui.empty_state('Keranjang masih kosong', 'Keranjang masih kosong. Cari atau klik barang di sebelah
+                kiri untuk memulai.', icon='shopping-bag') }}
             </div>
             <div id="pos-cart-list" class="hidden divide-y divide-border max-h-[260px] overflow-y-auto"></div>
 
@@ -190,29 +174,37 @@
                 {% if jenis == 'penjualan' %}
                 <div class="grid grid-cols-12 gap-2 items-end">
                     <div class="col-span-5">
-                        <label for="pos-diskon-tipe" class="block text-xs font-medium text-text-secondary mb-1">Tipe Diskon</label>
-                        <select id="pos-diskon-tipe" class="w-full min-h-[40px] px-2.5 rounded-md border border-neutral-300 bg-surface text-sm focus:border-primary-600 focus:outline-none">
+                        <label for="pos-diskon-tipe" class="block text-xs font-medium text-text-secondary mb-1">Tipe
+                            Diskon</label>
+                        <select id="pos-diskon-tipe"
+                            class="w-full min-h-[40px] px-2.5 rounded-md border border-neutral-300 bg-surface text-sm focus:border-primary-600 focus:outline-none">
                             <option value="nominal">Nominal (Rp)</option>
                             <option value="persen">Persen (%)</option>
                         </select>
                     </div>
                     <div class="col-span-7">
-                        <label for="pos-diskon-nilai" class="block text-xs font-medium text-text-secondary mb-1">Nilai Diskon</label>
-                        <input id="pos-diskon-nilai" type="number" min="0" value="0" class="w-full min-h-[40px] px-3 rounded-md border border-neutral-300 text-sm tabular-nums text-right focus:border-primary-600 focus:outline-none">
+                        <label for="pos-diskon-nilai" class="block text-xs font-medium text-text-secondary mb-1">Nilai
+                            Diskon</label>
+                        <input id="pos-diskon-nilai" type="number" min="0" value="0"
+                            class="w-full min-h-[40px] px-3 rounded-md border border-neutral-300 text-sm tabular-nums text-right focus:border-primary-600 focus:outline-none">
                     </div>
                 </div>
                 <div class="flex items-center justify-between">
-                    <label for="pos-ppn-toggle" class="inline-flex items-center gap-2 text-sm font-medium text-text-primary cursor-pointer">
+                    <label for="pos-ppn-toggle"
+                        class="inline-flex items-center gap-2 text-sm font-medium text-text-primary cursor-pointer">
                         <input id="pos-ppn-toggle" type="checkbox" class="w-4 h-4 accent-primary-600 rounded">
                         <span>Aktifkan PPN ({{ ppn_default|int }}%)</span>
                     </label>
-                    <span id="pos-ppn-nominal" class="text-sm tabular-nums whitespace-nowrap text-text-secondary">Rp 0</span>
+                    <span id="pos-ppn-nominal" class="text-sm tabular-nums whitespace-nowrap text-text-secondary">Rp
+                        0</span>
                 </div>
                 {% endif %}
 
                 <div>
-                    <label for="pos-catatan" class="block text-xs font-medium text-text-secondary mb-1">Catatan (opsional)</label>
-                    <input id="pos-catatan" type="text" maxlength="255" placeholder="Catatan transaksi..." class="w-full min-h-[40px] px-3 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
+                    <label for="pos-catatan" class="block text-xs font-medium text-text-secondary mb-1">Catatan
+                        (opsional)</label>
+                    <input id="pos-catatan" type="text" maxlength="255" placeholder="Catatan transaksi..."
+                        class="w-full min-h-[40px] px-3 rounded-md border border-neutral-300 text-sm focus:border-primary-600 focus:outline-none">
                 </div>
             </div>
 
@@ -225,7 +217,8 @@
                 {% if jenis == 'penjualan' %}
                 <div class="flex justify-between">
                     <span class="text-text-secondary">Diskon</span>
-                    <span id="pos-diskon-display" class="font-medium tabular-nums whitespace-nowrap text-error">- Rp 0</span>
+                    <span id="pos-diskon-display" class="font-medium tabular-nums whitespace-nowrap text-error">- Rp
+                        0</span>
                 </div>
                 {% endif %}
                 <div class="flex justify-between pt-1.5 border-t border-border text-base font-bold text-text-primary">
@@ -238,8 +231,10 @@
             <div class="space-y-3">
                 <div class="grid grid-cols-12 gap-2">
                     <div class="col-span-5">
-                        <label for="pos-metode-bayar" class="block text-xs font-medium text-text-secondary mb-1">Metode Bayar</label>
-                        <select id="pos-metode-bayar" class="w-full min-h-[40px] px-2.5 rounded-md border border-neutral-300 bg-surface text-sm focus:border-primary-600 focus:outline-none">
+                        <label for="pos-metode-bayar" class="block text-xs font-medium text-text-secondary mb-1">Metode
+                            Bayar</label>
+                        <select id="pos-metode-bayar"
+                            class="w-full min-h-[40px] px-2.5 rounded-md border border-neutral-300 bg-surface text-sm focus:border-primary-600 focus:outline-none">
                             <option value="Tunai">Tunai</option>
                             <option value="QRIS">QRIS</option>
                             <option value="Transfer">Transfer</option>
@@ -247,57 +242,71 @@
                         </select>
                     </div>
                     <div class="col-span-7">
-                        <label for="pos-bayar" class="block text-xs font-medium text-text-secondary mb-1">Nominal Bayar (Rp)</label>
-                        <input id="pos-bayar" type="number" min="0" value="0" class="w-full min-h-[40px] px-3 rounded-md border border-neutral-300 text-sm font-semibold tabular-nums text-right focus:border-primary-600 focus:outline-none">
+                        <label for="pos-bayar" class="block text-xs font-medium text-text-secondary mb-1">Nominal Bayar
+                            (Rp)</label>
+                        <input id="pos-bayar" type="number" min="0" value="0"
+                            class="w-full min-h-[40px] px-3 rounded-md border border-neutral-300 text-sm font-semibold tabular-nums text-right focus:border-primary-600 focus:outline-none">
                     </div>
                 </div>
 
                 <div class="grid grid-cols-3 gap-2">
-                    <button type="button" id="btn-uang-pas" class="min-h-[36px] px-2 rounded-md text-xs font-semibold border border-neutral-300 bg-surface hover:bg-neutral-100">Uang Pas</button>
-                    <button type="button" data-quick-cash="50000" class="min-h-[36px] px-2 rounded-md text-xs font-semibold border border-neutral-300 bg-surface hover:bg-neutral-100 tabular-nums">50.000</button>
-                    <button type="button" data-quick-cash="100000" class="min-h-[36px] px-2 rounded-md text-xs font-semibold border border-neutral-300 bg-surface hover:bg-neutral-100 tabular-nums">100.000</button>
+                    <button type="button" id="btn-uang-pas"
+                        class="min-h-[36px] px-2 rounded-md text-xs font-semibold border border-neutral-300 bg-surface hover:bg-neutral-100">Uang
+                        Pas</button>
+                    <button type="button" data-quick-cash="50000"
+                        class="min-h-[36px] px-2 rounded-md text-xs font-semibold border border-neutral-300 bg-surface hover:bg-neutral-100 tabular-nums">50.000</button>
+                    <button type="button" data-quick-cash="100000"
+                        class="min-h-[36px] px-2 rounded-md text-xs font-semibold border border-neutral-300 bg-surface hover:bg-neutral-100 tabular-nums">100.000</button>
                 </div>
 
                 <div class="flex items-center justify-between text-sm px-1">
                     <span class="text-text-secondary">Kembalian</span>
-                    <span id="pos-kembalian" class="font-bold tabular-nums whitespace-nowrap text-text-primary">Rp 0</span>
+                    <span id="pos-kembalian" class="font-bold tabular-nums whitespace-nowrap text-text-primary">Rp
+                        0</span>
                 </div>
 
-                <div id="pos-error-box" role="alert" aria-live="assertive" class="hidden p-3 rounded-md bg-red-50 border border-error/30 text-sm text-error"></div>
+                <div id="pos-error-box" role="alert" aria-live="assertive"
+                    class="hidden p-3 rounded-md bg-red-50 border border-error/30 text-sm text-error"></div>
 
-                <button
-                    type="button"
-                    id="pos-checkout-btn"
-                    class="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-md bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold transition-colors duration-150 disabled:opacity-50"
-                >
-                    <i data-lucide="check-circle-2" class="w-4 h-4" aria-hidden="true"></i>
-                    <span id="pos-checkout-text">Proses Pembayaran</span>
-                </button>
+                <div class="flex items-center gap-2">
+                    {% if jenis == 'penjualan' %}
+                    <button type="button" id="pos-hold-btn"
+                        title="Tahan keranjang ini untuk melayani pelanggan lain terlebih dahulu"
+                        class="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2.5 rounded-md border border-neutral-300 bg-surface hover:bg-neutral-100 text-text-primary text-sm font-semibold transition-colors duration-150 disabled:opacity-50 shrink-0">
+                        <i data-lucide="pause" class="w-4 h-4 text-primary-600" aria-hidden="true"></i>
+                        <span>Tahan</span>
+                    </button>
+                    {% endif %}
+                    <button type="button" id="pos-checkout-btn"
+                        class="flex-1 inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-md bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold transition-colors duration-150 disabled:opacity-50">
+                        <i data-lucide="check-circle-2" class="w-4 h-4" aria-hidden="true"></i>
+                        <span id="pos-checkout-text">Proses Pembayaran</span>
+                    </button>
+                </div>
             </div>
         </section>
     </div>
 </div>
 
-{# Sticky Bar Bawah untuk Mobile/Tablet (< 1024px) #}
-<div id="pos-mobile-sticky" class="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-surface border-t border-border px-4 py-3 flex items-center justify-between gap-3 shadow-md">
+{# Sticky Bar Bawah untuk Mobile/Tablet (< 1024px) #} <div id="pos-mobile-sticky"
+    class="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-surface border-t border-border px-4 py-3 flex items-center justify-between gap-3 shadow-md">
     <div>
         <p class="text-xs text-text-secondary"><span id="pos-mobile-count">0</span> item di keranjang</p>
         <p id="pos-mobile-total" class="text-base font-bold text-primary-600 tabular-nums whitespace-nowrap">Rp 0</p>
     </div>
-    <a
-        href="#pos-cart-panel"
-        class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-md bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700"
-    >
+    <a href="#pos-cart-panel"
+        class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-md bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700">
         Lihat Keranjang
     </a>
-</div>
+    </div>
 
-{# Modal Sukses Pasca-Checkout #}
-{% call ui.modal('modal-checkout-sukses', 'Transaksi Berhasil Disimpan', padded=False) %}
+    {# Modal Sukses Pasca-Checkout #}
+    {% call ui.modal('modal-checkout-sukses', 'Transaksi Berhasil Disimpan', padded=False) %}
     <div class="p-5 space-y-4">
         <div class="flex items-center gap-3 p-3 rounded-md bg-green-50 border border-success/30 text-success">
             <i data-lucide="check-circle-2" class="w-5 h-5 shrink-0" aria-hidden="true"></i>
-            <p class="text-sm font-medium text-text-primary">Faktur <strong id="sukses-no-faktur" class="font-mono"></strong> berhasil disimpan.</p>
+            <p class="text-sm font-medium text-text-primary">Faktur <strong id="sukses-no-faktur"
+                    class="font-mono"></strong> berhasil disimpan.</p>
         </div>
         <div class="bg-neutral-50 border border-border rounded-md p-3 space-y-1.5 text-sm">
             <div class="flex justify-between">
@@ -306,34 +315,66 @@
             </div>
             <div class="flex justify-between">
                 <span class="text-text-secondary">Kembalian</span>
-                <span id="sukses-kembalian" class="font-bold tabular-nums whitespace-nowrap text-primary-600">Rp 0</span>
+                <span id="sukses-kembalian" class="font-bold tabular-nums whitespace-nowrap text-primary-600">Rp
+                    0</span>
             </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <a id="sukses-pdf-thermal" href="#" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-2 min-h-[40px] px-3 rounded-md text-xs font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">
+            <a id="sukses-pdf-thermal" href="#" target="_blank" rel="noopener"
+                class="inline-flex items-center justify-center gap-2 min-h-[40px] px-3 rounded-md text-xs font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">
                 <i data-lucide="printer" class="w-4 h-4" aria-hidden="true"></i>
                 <span>Cetak Struk 80mm (PDF)</span>
             </a>
-            <a id="sukses-pdf-a4" href="#" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-2 min-h-[40px] px-3 rounded-md text-xs font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">
+            <a id="sukses-pdf-a4" href="#" target="_blank" rel="noopener"
+                class="inline-flex items-center justify-center gap-2 min-h-[40px] px-3 rounded-md text-xs font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">
                 <i data-lucide="file-text" class="w-4 h-4" aria-hidden="true"></i>
                 <span>Cetak Invoice A4 (PDF)</span>
             </a>
         </div>
     </div>
     <div class="px-5 py-4 border-t border-border flex justify-end gap-2">
-        <a id="sukses-detail-link" href="#" class="inline-flex items-center justify-center min-h-[40px] px-4 rounded-md text-sm font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">Lihat Detail</a>
-        <button type="button" id="sukses-baru-btn" class="min-h-[40px] px-4 rounded-md text-sm font-semibold bg-primary-600 text-white hover:bg-primary-700">Transaksi Baru</button>
+        <a id="sukses-detail-link" href="#"
+            class="inline-flex items-center justify-center min-h-[40px] px-4 rounded-md text-sm font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">Lihat
+            Detail</a>
+        <button type="button" id="sukses-baru-btn"
+            class="min-h-[40px] px-4 rounded-md text-sm font-semibold bg-primary-600 text-white hover:bg-primary-700">Transaksi
+            Baru</button>
     </div>
-{% endcall %}
-{% endblock %}
+    {% endcall %}
 
-{% block scripts %}
-<script>
-    (function () {
-        var JENIS = {{ jenis|tojson }};
-        var PPN_DEFAULT = {{ ppn_default|tojson }};
-        var CSRF_TOKEN = {{ csrf_token()|tojson }};
-        var POST_URL = {{ url_for('transaksi_page', jenis=jenis)|tojson }};
+    {% if jenis == 'penjualan' %}
+    {# Modal Daftar Transaksi Tertahan #}
+    {% call ui.modal('modal-hold-list', 'Antrean Transaksi Tertahan', padded=False) %}
+    <div class="p-5 space-y-3">
+        <p class="text-xs text-text-secondary">
+            Jika keranjang aktif sedang terisi saat Anda menekan <strong>Lanjutkan</strong>, sistem otomatis menahan
+            keranjang aktif lebih dulu.
+        </p>
+        <div id="hold-list-loading" class="hidden py-6 text-center text-sm text-text-secondary">
+            Memuat antrean tertahan...
+        </div>
+        <div id="hold-list-empty"
+            class="hidden py-6 text-center text-sm text-text-secondary border border-dashed border-border rounded-md">
+            Belum ada transaksi yang ditahan.
+        </div>
+        <div id="hold-list-items" class="space-y-2 max-h-80 overflow-y-auto"></div>
+    </div>
+    <div class="px-5 py-3 border-t border-border flex justify-end">
+        <button type="button" id="hold-modal-close-btn"
+            class="min-h-[38px] px-4 rounded-md text-sm font-semibold border border-neutral-300 bg-surface text-text-primary hover:bg-neutral-100">Tutup</button>
+    </div>
+    {% endcall %}
+    {% endif %}
+    {% endblock %}
+
+    {% block scripts %}
+    <script>
+        (function () {
+            var JENIS = {{ jenis| tojson
+        }};
+        var PPN_DEFAULT = {{ ppn_default| tojson }};
+        var CSRF_TOKEN = {{ csrf_token() | tojson }};
+        var POST_URL = {{ url_for('transaksi_page', jenis = jenis) | tojson }};
 
         var cart = [];
         var catalogItems = Array.prototype.slice.call(document.querySelectorAll('[data-catalog-item]'));
@@ -592,13 +633,36 @@
             updateTotalsUI();
         }
 
-        function showError(msg) {
+        var alertTimer = null;
+
+        function showAlert(msg, variant) {
             if (!errorBox) return;
+            if (alertTimer) {
+                clearTimeout(alertTimer);
+                alertTimer = null;
+            }
+            if (variant === 'notice') {
+                errorBox.setAttribute('role', 'status');
+                errorBox.setAttribute('aria-live', 'polite');
+                errorBox.className = 'p-3 rounded-md bg-primary-50 border border-primary-600/30 text-xs text-primary-800';
+            } else {
+                errorBox.setAttribute('role', 'alert');
+                errorBox.setAttribute('aria-live', 'assertive');
+                errorBox.className = 'p-3 rounded-md bg-red-50 border border-error/30 text-sm text-error';
+            }
             errorBox.textContent = msg;
-            errorBox.classList.remove('hidden');
+            alertTimer = setTimeout(hideError, 5000);
+        }
+
+        function showError(msg) {
+            showAlert(msg, 'error');
         }
 
         function hideError() {
+            if (alertTimer) {
+                clearTimeout(alertTimer);
+                alertTimer = null;
+            }
             if (!errorBox) return;
             errorBox.textContent = '';
             errorBox.classList.add('hidden');
@@ -712,28 +776,28 @@
                     },
                     body: JSON.stringify(payload)
                 })
-                .then(function (res) { return res.json().then(function (d) { return { ok: res.ok, data: d }; }); })
-                .then(function (resp) {
-                    if (!resp.ok || !resp.data.ok) {
-                        showError(resp.data.error || 'Gagal memproses transaksi.');
-                        return;
-                    }
-                    var trx = resp.data.transaksi;
-                    document.getElementById('sukses-no-faktur').textContent = trx.no_faktur;
-                    document.getElementById('sukses-grand-total').textContent = formatRp(trx.grand_total);
-                    document.getElementById('sukses-kembalian').textContent = formatRp(trx.kembalian);
-                    document.getElementById('sukses-detail-link').href = resp.data.detail_url;
-                    document.getElementById('sukses-pdf-thermal').href = resp.data.pdf_thermal_url || resp.data.detail_url;
-                    document.getElementById('sukses-pdf-a4').href = resp.data.pdf_a4_url || resp.data.detail_url;
-                    document.getElementById('modal-checkout-sukses').classList.remove('hidden');
-                })
-                .catch(function () {
-                    showError('Koneksi ke server lokal terputus. Periksa aplikasi server dan coba simpan ulang.');
-                })
-                .finally(function () {
-                    checkoutBtn.disabled = false;
-                    checkoutText.textContent = 'Proses Pembayaran';
-                });
+                    .then(function (res) { return res.json().then(function (d) { return { ok: res.ok, data: d }; }); })
+                    .then(function (resp) {
+                        if (!resp.ok || !resp.data.ok) {
+                            showError(resp.data.error || 'Gagal memproses transaksi.');
+                            return;
+                        }
+                        var trx = resp.data.transaksi;
+                        document.getElementById('sukses-no-faktur').textContent = trx.no_faktur;
+                        document.getElementById('sukses-grand-total').textContent = formatRp(trx.grand_total);
+                        document.getElementById('sukses-kembalian').textContent = formatRp(trx.kembalian);
+                        document.getElementById('sukses-detail-link').href = resp.data.detail_url;
+                        document.getElementById('sukses-pdf-thermal').href = resp.data.pdf_thermal_url || resp.data.detail_url;
+                        document.getElementById('sukses-pdf-a4').href = resp.data.pdf_a4_url || resp.data.detail_url;
+                        document.getElementById('modal-checkout-sukses').classList.remove('hidden');
+                    })
+                    .catch(function () {
+                        showError('Koneksi ke server lokal terputus. Periksa aplikasi server dan coba simpan ulang.');
+                    })
+                    .finally(function () {
+                        checkoutBtn.disabled = false;
+                        checkoutText.textContent = 'Proses Pembayaran';
+                    });
             });
         }
 
@@ -744,7 +808,276 @@
             });
         }
 
+        // Quick-Hold (Tahan & Lanjutkan Transaksi)
+        var holdBtn = document.getElementById('pos-hold-btn');
+        var holdListBtn = document.getElementById('pos-hold-list-btn');
+        var holdCountEl = document.getElementById('pos-hold-count');
+        var holdModalEl = document.getElementById('modal-hold-list');
+        var holdListItemsEl = document.getElementById('hold-list-items');
+        var holdListLoadingEl = document.getElementById('hold-list-loading');
+        var holdListEmptyEl = document.getElementById('hold-list-empty');
+        var holdModalCloseBtn = document.getElementById('hold-modal-close-btn');
+
+        function showHoldNotice(msg) {
+            showAlert(msg, 'notice');
+        }
+
+        function hideHoldNotice() {
+            hideError();
+        }
+
+        function setHoldCount(total) {
+            if (holdCountEl) holdCountEl.textContent = String(total || 0);
+        }
+
+        function setPelangganById(pelangganId) {
+            if (!orangOptions || !orangSelect) return;
+            var target = orangOptions.find(function (li) {
+                return parseInt(li.getAttribute('data-id'), 10) === parseInt(pelangganId, 10);
+            });
+            if (target && typeof pilihOrang === 'function') {
+                pilihOrang(target);
+            } else {
+                orangSelect.value = String(pelangganId);
+            }
+        }
+
+        function buildKeranjangPayload() {
+            return {
+                pelanggan_id: parseInt(orangSelect.value || '1', 10),
+                items: cart.map(function (i) { return { barang_id: i.barang_id, qty: i.jumlah }; }),
+                diskon_tipe: diskonTipeEl ? diskonTipeEl.value : 'nominal',
+                diskon_nilai: parseInt(diskonNilaiEl ? diskonNilaiEl.value : '0', 10) || 0,
+                catatan: catatanEl ? catatanEl.value.trim() : '',
+                label: ''
+            };
+        }
+
+        function resetKeranjangLokal() {
+            cart = [];
+            if (bayarEl) bayarEl.value = 0;
+            if (diskonNilaiEl) diskonNilaiEl.value = 0;
+            if (catatanEl) catatanEl.value = '';
+            renderCart();
+        }
+
+        if (holdBtn) {
+            holdBtn.addEventListener('click', function () {
+                if (cart.length === 0) {
+                    showError('Keranjang masih kosong untuk ditahan.');
+                    return;
+                }
+                hideError();
+                hideHoldNotice();
+                holdBtn.disabled = true;
+
+                fetch('/api/transaksi/hold', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': CSRF_TOKEN
+                    },
+                    body: JSON.stringify(buildKeranjangPayload())
+                })
+                    .then(function (res) { return res.json().then(function (d) { return { ok: res.ok, data: d }; }); })
+                    .then(function (resp) {
+                        if (!resp.ok || !resp.data.ok) {
+                            showError(resp.data.error || 'Gagal menahan transaksi.');
+                            return;
+                        }
+                        setHoldCount(resp.data.total);
+                        resetKeranjangLokal();
+                        showHoldNotice('Transaksi "' + resp.data.hold.label + '" disimpan ke antrean tertahan.');
+                    })
+                    .catch(function () {
+                        showError('Gagal menghubungi server untuk menahan transaksi.');
+                    })
+                    .finally(function () {
+                        holdBtn.disabled = false;
+                    });
+            });
+        }
+
+        function renderHoldList(items) {
+            if (!holdListItemsEl) return;
+            holdListItemsEl.replaceChildren();
+            if (!items || items.length === 0) {
+                if (holdListEmptyEl) holdListEmptyEl.classList.remove('hidden');
+                return;
+            }
+            if (holdListEmptyEl) holdListEmptyEl.classList.add('hidden');
+
+            items.forEach(function (it) {
+                var card = document.createElement('div');
+                card.className = 'p-3 rounded-md border border-border bg-neutral-50 flex items-center justify-between gap-3';
+
+                var info = document.createElement('div');
+                info.className = 'min-w-0 flex-1';
+
+                var title = document.createElement('p');
+                title.className = 'text-sm font-semibold text-text-primary truncate';
+                title.textContent = it.label + ' • ' + it.nama_pelanggan;
+
+                var meta = document.createElement('p');
+                meta.className = 'text-xs text-text-secondary tabular-nums mt-0.5';
+                meta.textContent = it.total_qty + ' pcs (' + it.jumlah_item + ' jenis) • ' + formatRp(it.estimasi_subtotal) + ' • ' + it.waktu;
+
+                info.appendChild(title);
+                info.appendChild(meta);
+
+                var actions = document.createElement('div');
+                actions.className = 'flex items-center gap-1.5 shrink-0';
+
+                var btnLanjut = document.createElement('button');
+                btnLanjut.type = 'button';
+                btnLanjut.className = 'min-h-[34px] px-3 rounded-md text-xs font-semibold bg-primary-600 text-white hover:bg-primary-700';
+                btnLanjut.textContent = 'Lanjutkan';
+                btnLanjut.addEventListener('click', function () {
+                    lanjutkanHold(it.id, btnLanjut);
+                });
+
+                var btnHapus = document.createElement('button');
+                btnHapus.type = 'button';
+                btnHapus.className = 'min-h-[34px] px-2.5 rounded-md text-xs font-semibold border border-neutral-300 bg-surface text-error hover:bg-red-50';
+                btnHapus.textContent = 'Hapus';
+                btnHapus.addEventListener('click', function () {
+                    hapusHold(it.id, btnHapus);
+                });
+
+                actions.appendChild(btnLanjut);
+                actions.appendChild(btnHapus);
+                card.appendChild(info);
+                card.appendChild(actions);
+                holdListItemsEl.appendChild(card);
+            });
+        }
+
+        function muatDaftarHold() {
+            if (!holdModalEl) return;
+            if (holdListLoadingEl) holdListLoadingEl.classList.remove('hidden');
+            if (holdListEmptyEl) holdListEmptyEl.classList.add('hidden');
+            if (holdListItemsEl) holdListItemsEl.replaceChildren();
+
+            fetch('/api/transaksi/hold')
+                .then(function (res) { return res.json(); })
+                .then(function (data) {
+                    if (data && data.ok) {
+                        setHoldCount(data.total);
+                        renderHoldList(data.items);
+                    }
+                })
+                .catch(function () {
+                    showError('Gagal memuat daftar transaksi tertahan.');
+                })
+                .finally(function () {
+                    if (holdListLoadingEl) holdListLoadingEl.classList.add('hidden');
+                });
+        }
+
+        function lanjutkanHold(holdId, btnEl) {
+            if (btnEl) btnEl.disabled = true;
+            hideError();
+            hideHoldNotice();
+
+            var bodyPayload = {};
+            if (cart.length > 0) {
+                bodyPayload.keranjang_aktif = buildKeranjangPayload();
+            }
+
+            fetch('/api/transaksi/hold/' + holdId + '/lanjut', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': CSRF_TOKEN
+                },
+                body: JSON.stringify(bodyPayload)
+            })
+                .then(function (res) { return res.json().then(function (d) { return { ok: res.ok, data: d }; }); })
+                .then(function (resp) {
+                    if (!resp.ok || !resp.data.ok) {
+                        showError(resp.data.error || 'Gagal melanjutkan transaksi tertahan.');
+                        return;
+                    }
+                    var payload = resp.data.data;
+                    setHoldCount(resp.data.total);
+                    cart = (payload.items || []).map(function (item) {
+                        return {
+                            barang_id: item.id,
+                            kode_barang: item.kode_barang,
+                            nama: item.nama,
+                            harga: item.harga,
+                            stok: item.stok,
+                            jumlah: item.qty
+                        };
+                    });
+                    setPelangganById(payload.pelanggan_id || 1);
+                    if (diskonTipeEl) diskonTipeEl.value = payload.diskon_tipe || 'nominal';
+                    if (diskonNilaiEl) diskonNilaiEl.value = payload.diskon_nilai || 0;
+                    if (catatanEl) catatanEl.value = payload.catatan || '';
+                    if (bayarEl) bayarEl.value = 0;
+                    renderCart();
+
+                    if (holdModalEl) holdModalEl.classList.add('hidden');
+
+                    var pesan = [];
+                    if (payload.swapped) {
+                        pesan.push('Keranjang sebelumnya otomatis ditahan (' + payload.swapped.label + ').');
+                    }
+                    if (payload.peringatan && payload.peringatan.length > 0) {
+                        pesan.push(payload.peringatan.join(' | '));
+                    }
+                    if (pesan.length > 0) {
+                        showHoldNotice(pesan.join(' '));
+                    } else {
+                        showHoldNotice('Antrean "' + (payload.label || 'Tertahan') + '" dimuat ke keranjang.');
+                    }
+                })
+                .catch(function () {
+                    showError('Gagal menghubungi server untuk melanjutkan transaksi.');
+                })
+                .finally(function () {
+                    if (btnEl) btnEl.disabled = false;
+                });
+        }
+
+        function hapusHold(holdId, btnEl) {
+            if (btnEl) btnEl.disabled = true;
+            fetch('/api/transaksi/hold/' + holdId, {
+                method: 'DELETE',
+                headers: {
+                    'X-CSRF-Token': CSRF_TOKEN
+                }
+            })
+                .then(function (res) { return res.json().then(function (d) { return { ok: res.ok, data: d }; }); })
+                .then(function (resp) {
+                    if (!resp.ok || !resp.data.ok) {
+                        showError(resp.data.error || 'Gagal menghapus transaksi tertahan.');
+                        return;
+                    }
+                    setHoldCount(resp.data.total);
+                    muatDaftarHold();
+                })
+                .catch(function () {
+                    showError('Gagal menghubungi server.');
+                })
+                .finally(function () {
+                    if (btnEl) btnEl.disabled = false;
+                });
+        }
+
+        if (holdListBtn && holdModalEl) {
+            holdListBtn.addEventListener('click', function () {
+                holdModalEl.classList.remove('hidden');
+                muatDaftarHold();
+            });
+        }
+        if (holdModalCloseBtn && holdModalEl) {
+            holdModalCloseBtn.addEventListener('click', function () {
+                holdModalEl.classList.add('hidden');
+            });
+        }
+
         renderCart();
-    })();
-</script>
-{% endblock %}
+    }) ();
+    </script>
+    {% endblock %}

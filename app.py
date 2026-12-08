@@ -18,9 +18,10 @@ from repositories import (
     PengaturanRepository,
     ShiftRepository,
     SupplierRepository,
+    TransaksiHoldRepository,
     UserRepository,
 )
-from services import AuthService, ShiftService, TransaksiService
+from services import AuthService, ShiftService, TransaksiHoldService, TransaksiService
 from pdf_service import PdfGenerator
 
 load_dotenv()
@@ -41,6 +42,8 @@ pengaturan_repo = PengaturanRepository(db)
 auth_service = AuthService(user_repo)
 transaksi = TransaksiService(db)
 shift_service = ShiftService(db)
+hold_repo = TransaksiHoldRepository(db)
+hold_service = TransaksiHoldService(db)
 pdf_gen = PdfGenerator()
 
 
@@ -522,7 +525,87 @@ def transaksi_page(jenis):
         orang=repo_orang.semua(),
         barang=daftar_barang,
         ppn_default=float(_ambil_pengaturan_aman().get('ppn_default', 11.0)),
+        jumlah_hold=_hitung_hold_aman() if jenis == 'penjualan' else 0,
     )
+
+
+def _hitung_hold_aman() -> int:
+    """Ambil jumlah transaksi tertahan secara aman untuk badge UI."""
+    try:
+        return int(hold_repo.hitung())
+    except Exception:
+        return 0
+
+
+@app.get('/api/transaksi/hold')
+@login_required
+def api_hold_list():
+    items = hold_repo.daftar()
+    hasil = []
+    for row in items:
+        created = row.get('created_at')
+        waktu_str = created.strftime('%H:%M') if hasattr(created, 'strftime') else str(created or '')
+        hasil.append({
+            'id': int(row['id']),
+            'label': row.get('label') or f"Antrean #{row['id']}",
+            'pelanggan_id': int(row['pelanggan_id']),
+            'nama_pelanggan': row.get('nama_pelanggan') or 'Pelanggan Umum',
+            'nama_kasir': row.get('nama_kasir') or '',
+            'jumlah_item': int(row.get('jumlah_item') or 0),
+            'total_qty': int(row.get('total_qty') or 0),
+            'estimasi_subtotal': int(row.get('estimasi_subtotal') or 0),
+            'diskon_tipe': row.get('diskon_tipe') or 'nominal',
+            'diskon_nilai': int(row.get('diskon_nilai') or 0),
+            'waktu': waktu_str,
+        })
+    return jsonify({'ok': True, 'items': hasil, 'total': len(hasil)})
+
+
+@app.post('/api/transaksi/hold')
+@login_required
+def api_hold_simpan():
+    payload = request.get_json(silent=True) or {}
+    try:
+        hasil = hold_service.tahan(
+            user_id=int(session['user_id']),
+            pelanggan_id=int(payload.get('pelanggan_id') or 1),
+            items_raw=payload.get('items', []),
+            label=str(payload.get('label') or '').strip(),
+            diskon_tipe=str(payload.get('diskon_tipe') or 'nominal').strip() or 'nominal',
+            diskon_nilai=int(payload.get('diskon_nilai') or 0),
+            catatan=str(payload.get('catatan') or '').strip(),
+        )
+        return jsonify({'ok': True, 'hold': hasil, 'total': _hitung_hold_aman()})
+    except (ValueError, IntegrityError, KeyError, TypeError) as error:
+        return jsonify({'ok': False, 'error': str(error)}), 400
+
+
+@app.post('/api/transaksi/hold/<int:hold_id>/lanjut')
+@login_required
+def api_hold_lanjut(hold_id):
+    payload = request.get_json(silent=True) or {}
+    keranjang_aktif = payload.get('keranjang_aktif')
+    try:
+        hasil = hold_service.lanjutkan(
+            hold_id=hold_id,
+            user_id=int(session['user_id']),
+            keranjang_aktif=keranjang_aktif if isinstance(keranjang_aktif, dict) else None,
+        )
+        return jsonify({'ok': True, 'data': hasil, 'total': _hitung_hold_aman()})
+    except (ValueError, IntegrityError, KeyError, TypeError) as error:
+        return jsonify({'ok': False, 'error': str(error)}), 400
+
+
+@app.delete('/api/transaksi/hold/<int:hold_id>')
+@login_required
+def api_hold_hapus(hold_id):
+    try:
+        terhapus = hold_repo.hapus(hold_id)
+        if not terhapus:
+            return jsonify({'ok': False, 'error': 'Transaksi tertahan tidak ditemukan'}), 404
+        return jsonify({'ok': True, 'total': _hitung_hold_aman()})
+    except ValueError as error:
+        return jsonify({'ok': False, 'error': str(error)}), 400
 
 
 @app.get('/transaksi/<jenis>/riwayat')
@@ -659,6 +742,7 @@ def shift_page():
         riwayat_shift=riwayat,
         paginasi_shift=paginasi_shift,
         transaksi_shift=transaksi_shift,
+        jumlah_hold=_hitung_hold_aman(),
     )
 
 

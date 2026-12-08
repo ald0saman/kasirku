@@ -178,3 +178,47 @@ class ShiftKasir:
         if self.uang_fisik is None:
             return None
         return self.uang_fisik - (self.modal_awal + self.total_penjualan_tunai)
+
+
+@dataclass
+class ItemHold:
+    """Item barang ringkas untuk transaksi yang ditahan."""
+
+    barang_id: int
+    qty: int
+
+    def __post_init__(self) -> None:
+        _wajib_int_non_negatif(self.barang_id, 'ID barang', minimal=1)
+        _wajib_int_non_negatif(self.qty, 'Jumlah barang', minimal=1)
+
+
+@dataclass
+class TransaksiHold:
+    """Entitas transaksi penjualan yang ditahan sementara (parkir keranjang)."""
+
+    user_id: int
+    pelanggan_id: int
+    items: list[ItemHold]
+    label: str = ''
+    diskon_tipe: str = 'nominal'
+    diskon_nilai: int = 0
+    catatan: str = ''
+    shift_id: int | None = None
+
+    def __post_init__(self) -> None:
+        _wajib_int_non_negatif(self.user_id, 'ID pengguna', minimal=1)
+        _wajib_int_non_negatif(self.pelanggan_id, 'ID pelanggan', minimal=1)
+        if not isinstance(self.items, list) or not self.items:
+            raise ValueError('Keranjang tidak boleh kosong untuk ditahan')
+        for item in self.items:
+            if not isinstance(item, ItemHold):
+                raise ValueError('Format item transaksi hold tidak valid')
+        _wajib_str(self.label, 'Label antrean', 80, wajib_isi=False)
+        if self.diskon_tipe not in ('nominal', 'persen'):
+            raise ValueError('Tipe diskon tidak valid')
+        _wajib_int_non_negatif(self.diskon_nilai, 'Nilai diskon')
+        if self.diskon_tipe == 'persen' and self.diskon_nilai > 100:
+            raise ValueError('Diskon persen maksimal 100')
+        _wajib_str(self.catatan, 'Catatan', 255, wajib_isi=False)
+        if self.shift_id is not None:
+            _wajib_int_non_negatif(self.shift_id, 'ID shift', minimal=1)

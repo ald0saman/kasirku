@@ -175,6 +175,37 @@ CREATE TABLE IF NOT EXISTS audit_logs (
         REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS transaksi_hold (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    shift_id INT NULL,
+    pelanggan_id INT NOT NULL,
+    label VARCHAR(80) NOT NULL DEFAULT '',
+    diskon_tipe ENUM('nominal', 'persen') NOT NULL DEFAULT 'nominal',
+    diskon_nilai BIGINT NOT NULL DEFAULT 0,
+    catatan VARCHAR(255) NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_transaksi_hold_created (created_at),
+    CONSTRAINT fk_hold_user FOREIGN KEY (user_id)
+        REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_hold_shift FOREIGN KEY (shift_id)
+        REFERENCES shift_kasir(id) ON UPDATE CASCADE ON DELETE SET NULL,
+    CONSTRAINT fk_hold_pelanggan FOREIGN KEY (pelanggan_id)
+        REFERENCES masterpelanggan(id) ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS transaksi_hold_detail (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    hold_id INT NOT NULL,
+    barang_id INT NOT NULL,
+    qty INT NOT NULL,
+    UNIQUE KEY uq_hold_barang (hold_id, barang_id),
+    CONSTRAINT fk_hold_detail_hold FOREIGN KEY (hold_id)
+        REFERENCES transaksi_hold(id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_hold_detail_barang FOREIGN KEY (barang_id)
+        REFERENCES masterbarang(id) ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
 -- Data seed awal (idempoten)
 INSERT IGNORE INTO users (id, username, password_hash, nama_lengkap, role, is_active) VALUES
 (1, 'admin', 'pbkdf2:sha256:1000000$KWfvppBk5LHCAXpo$c6c740a18311d88a36fdd3849d280e8b4c0cbb43e5fc9066c44dd466fe05c5f6', 'Administrator', 'admin', 1),
