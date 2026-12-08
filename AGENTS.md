@@ -11,15 +11,17 @@ pos_oop/
 ├── models.py               # Dataclass domain & validasi input (Barang, Pelanggan, Supplier)
 ├── repositories.py         # Data access layer (CRUD & query laporan; tidak boleh ada SQL di route)
 ├── services.py             # Business logic & transaksi database atomik (FOR UPDATE + rollback)
+├── pdf_service.py          # Generator PDF struk thermal 80mm, invoice A4, dan laporan A4
 ├── sql/                    # Skema & seed database MySQL
-│   └── schema.sql          # Definisi tabel relasional InnoDB
-├── templates/              # Template Jinja2 SSR (base, dashboard, master, transaksi)
+│   └── schema.sql          # Definisi tabel relasional InnoDB & seed awal
+├── static/                 # Aset lokal offline (Tailwind CSS & Lucide Icons)
+├── templates/              # Template Jinja2 SSR (base, dashboard, master, transaksi, shift, laporan)
 ├── tests/                  # Automated unit & integration tests (pytest)
-│   └── test_models.py      # Pengujian validasi dataclass model
+├── CHANGELOG.md            # Catatan rilis versi SemVer
+├── DESIGN.md               # Design tokens, spesifikasi komponen, dan aksesibilitas
 ├── PRD.md                  # Single source of truth spesifikasi produk & arsitektur
 └── requirements.txt        # Daftar dependensi Python
 ```
-`TODO: Lengkapi folder static/ (CSS Tailwind & Lucide JS lokal) dan modul pdf_service.py setelah dibuat.`
 
 ## 3. Konvensi Kode
 - **Naming**: Gunakan `snake_case` untuk nama file Python, variabel, fungsi, dan kolom SQL; gunakan `PascalCase` untuk class (`BarangRepository`, `TransaksiService`); gunakan nama domain Bahasa Indonesia yang konsisten dengan skema DB.
@@ -39,7 +41,7 @@ pos_oop/
 | **Run (Dev)** | `.venv/bin/python app.py` |
 | **Test (Semua)** | `.venv/bin/python -m pytest -v` |
 | **Test (Satu File)** | `.venv/bin/python -m pytest tests/test_models.py -v` |
-| **Lint / Format** | `TODO: Tentukan linter/formatter (mis. ruff atau black) dan perintahnya` |
+| **Lint / Format** | `Belum dikonfigurasi (cek sintaks: .venv/bin/python -m py_compile app.py models.py repositories.py services.py pdf_service.py)` |
 | **Build (CSS)** | `npm exec --yes --package=tailwindcss@3 -- tailwindcss -i static/css/input.css -o static/css/app.css --minify` |
 
 ## 5. Yang TIDAK Boleh Dilakukan
