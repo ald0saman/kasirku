@@ -264,6 +264,13 @@
                 }
             });
 
+            document.querySelectorAll('[data-modal-open]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var target = document.getElementById(btn.getAttribute('data-modal-open'));
+                    if (target) target.classList.remove('hidden');
+                });
+            });
+
             document.querySelectorAll('[data-modal-close]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     var target = document.getElementById(btn.getAttribute('data-modal-close'));
