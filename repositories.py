@@ -1252,6 +1252,22 @@ class PengaturanRepository:
         finally:
             conn.close()
 
+    def ringkasan_data_terkini(self) -> dict:
+        """Ambil ringkasan jumlah transaksi dan waktu transaksi terakhir untuk pembanding pemulihan."""
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    'SELECT COUNT(*) AS total_transaksi, MAX(tanggal) AS transaksi_terakhir FROM penjualan'
+                )
+                row = cur.fetchone() or {}
+                return {
+                    'total_transaksi': int(row.get('total_transaksi') or 0),
+                    'transaksi_terakhir': row.get('transaksi_terakhir'),
+                }
+        finally:
+            conn.close()
+
 
 class TransaksiHoldRepository:
     """Repository baca/hapus untuk antrean transaksi penjualan yang ditahan."""

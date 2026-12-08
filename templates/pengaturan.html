@@ -1,13 +1,13 @@
 {% extends 'base.html' %}
 {% import 'components.html' as ui %}
 
-{% block title %}Pengaturan Toko &amp; Backup — KasirKu{% endblock %}
+{% block title %}Pengaturan Toko &amp; Cadangan Data — KasirKu{% endblock %}
 
 {% block content %}
 <div class="space-y-6">
     <div>
-        <h1 class="text-xl font-bold text-text-primary">Pengaturan Toko &amp; Backup Database</h1>
-        <p class="text-sm text-text-secondary">Atur identitas toko untuk kwitansi PDF, tarif PPN default, dan unduh cadangan database SQL.</p>
+        <h1 class="text-xl font-bold text-text-primary">Pengaturan Toko &amp; Cadangan Data</h1>
+        <p class="text-sm text-text-secondary">Atur identitas toko untuk kwitansi, tarif PPN default, serta cadangkan atau pulihkan data toko Anda.</p>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
@@ -80,22 +80,155 @@
             </form>
         </section>
 
-        <section class="bg-surface border border-border rounded-lg shadow-sm p-5 space-y-4">
-            <div class="flex items-center gap-2">
-                <i data-lucide="database" class="w-5 h-5 text-primary-600" aria-hidden="true"></i>
-                <h2 class="text-base font-semibold text-text-primary">Backup Database SQL</h2>
-            </div>
-            <p class="text-sm text-text-secondary">
-                Unduh salinan lengkap seluruh tabel dan data transaksi dalam format <code>.sql</code> untuk penyimpanan cadangan lokal.
-            </p>
-            <a
-                href="{{ url_for('pengaturan_backup') }}"
-                class="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-md text-sm font-semibold bg-surface text-text-primary border border-neutral-300 hover:bg-neutral-100 transition-colors duration-150"
-            >
-                <i data-lucide="download" class="w-4 h-4 text-primary-600" aria-hidden="true"></i>
-                <span>Unduh Backup Database (.sql)</span>
-            </a>
-        </section>
+        <div class="space-y-6">
+            <section class="bg-surface border border-border rounded-lg shadow-sm p-5 space-y-4">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="shield-check" class="w-5 h-5 text-primary-600" aria-hidden="true"></i>
+                    <h2 class="text-base font-semibold text-text-primary">Cadangkan Data Toko</h2>
+                </div>
+                <p class="text-sm text-text-secondary">
+                    Simpan salinan lengkap barang, stok, pelanggan, dan riwayat transaksi ke perangkat atau flashdisk Anda.
+                </p>
+                <div class="p-3 rounded-md bg-neutral-50 border border-border text-xs text-text-secondary space-y-1">
+                    <div class="flex justify-between gap-2">
+                        <span>Total transaksi tersimpan</span>
+                        <span class="font-semibold text-text-primary tabular-nums">{{ ringkasan_data.total_transaksi | default(0) }}</span>
+                    </div>
+                    <div class="flex justify-between gap-2">
+                        <span>Transaksi terakhir</span>
+                        <span class="font-semibold text-text-primary tabular-nums">
+                            {{ ringkasan_data.transaksi_terakhir.strftime('%d/%m/%Y %H:%M') if ringkasan_data.transaksi_terakhir and ringkasan_data.transaksi_terakhir.strftime is defined else (ringkasan_data.transaksi_terakhir or 'Belum ada') }}
+                        </span>
+                    </div>
+                </div>
+                <a
+                    href="{{ url_for('pengaturan_backup') }}"
+                    class="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-md text-sm font-semibold bg-surface text-text-primary border border-neutral-300 hover:bg-neutral-100 transition-colors duration-150"
+                >
+                    <i data-lucide="download" class="w-4 h-4 text-primary-600" aria-hidden="true"></i>
+                    <span>Unduh Data Cadangan</span>
+                </a>
+                {% if cadangan_darurat %}
+                <a
+                    href="{{ url_for('pengaturan_cadangan_darurat') }}"
+                    class="w-full inline-flex items-center justify-center gap-2 min-h-[40px] px-3 py-2 rounded-md text-xs font-semibold bg-primary-50 text-primary-700 border border-primary-600/30 hover:bg-primary-100 transition-colors duration-150"
+                >
+                    <i data-lucide="history" class="w-4 h-4" aria-hidden="true"></i>
+                    <span>Unduh Data Sebelum Pemulihan</span>
+                </a>
+                {% endif %}
+            </section>
+
+            <section class="bg-surface border border-border rounded-lg shadow-sm p-5 space-y-4">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="rotate-ccw" class="w-5 h-5 text-primary-600" aria-hidden="true"></i>
+                    <h2 class="text-base font-semibold text-text-primary">Pulihkan Data Toko</h2>
+                </div>
+                <p class="text-sm text-text-secondary">
+                    Pulihkan data dari file cadangan KasirKu. Salinan data saat ini akan disimpan otomatis sebelum diganti.
+                </p>
+                <form method="post" action="{{ url_for('pengaturan_pulihkan') }}" enctype="multipart/form-data" class="space-y-4" id="form-pulihkan-data">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                    <div>
+                        <span class="block text-sm font-semibold text-text-primary mb-1.5">File Cadangan</span>
+                        <input
+                            id="file_cadangan"
+                            name="file_cadangan"
+                            type="file"
+                            accept=".sql"
+                            required
+                            class="sr-only"
+                        >
+                        <label
+                            for="file_cadangan"
+                            class="w-full min-h-[44px] px-3 py-2 rounded-md border border-neutral-300 bg-neutral-50 hover:bg-neutral-100 cursor-pointer flex items-center justify-between gap-2 transition-colors duration-150"
+                        >
+                            <span class="flex items-center gap-2 min-w-0">
+                                <i data-lucide="file-up" class="w-4 h-4 text-primary-600 shrink-0" aria-hidden="true"></i>
+                                <span id="nama-file-cadangan" class="text-sm text-text-secondary truncate">Pilih file cadangan...</span>
+                            </span>
+                            <span class="px-2.5 py-1 rounded text-xs font-semibold bg-surface border border-neutral-300 text-text-primary shrink-0">Pilih</span>
+                        </label>
+                    </div>
+                    <div id="preview-cadangan" class="hidden p-3 rounded-md bg-amber-50 border border-amber-300 text-xs text-amber-900 space-y-1">
+                        <p class="font-semibold">Periksa sebelum memulihkan:</p>
+                        <p id="preview-tanggal-cadangan"></p>
+                        <p>Semua transaksi yang terjadi setelah tanggal file cadangan tersebut akan diganti.</p>
+                    </div>
+                    <div>
+                        <label for="password_konfirmasi" class="block text-sm font-semibold text-text-primary mb-1.5">Konfirmasi Password Admin</label>
+                        <input
+                            id="password_konfirmasi"
+                            name="password_konfirmasi"
+                            type="password"
+                            required
+                            autocomplete="current-password"
+                            placeholder="Masukkan password Admin"
+                            class="w-full min-h-[44px] px-3 py-2 rounded-md border border-neutral-300 bg-surface text-sm text-text-primary focus:border-primary-600 focus:outline-none"
+                        >
+                    </div>
+                    <button
+                        type="submit"
+                        id="btn-pulihkan-data"
+                        class="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-md text-sm font-semibold bg-error text-white hover:bg-red-700 disabled:opacity-50 transition-colors duration-150"
+                    >
+                        <i data-lucide="upload" class="w-4 h-4" aria-hidden="true"></i>
+                        <span id="btn-pulihkan-text">Pulihkan Data Toko</span>
+                    </button>
+                </form>
+            </section>
+        </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    (function () {
+        var fileInput = document.getElementById('file_cadangan');
+        var namaFileEl = document.getElementById('nama-file-cadangan');
+        var previewBox = document.getElementById('preview-cadangan');
+        var previewTanggal = document.getElementById('preview-tanggal-cadangan');
+        if (!fileInput || !previewBox || !previewTanggal) return;
+
+        fileInput.addEventListener('change', function () {
+            var file = fileInput.files && fileInput.files[0];
+            if (!file) {
+                if (namaFileEl) {
+                    namaFileEl.textContent = 'Pilih file cadangan...';
+                    namaFileEl.className = 'text-sm text-text-secondary truncate';
+                }
+                previewBox.classList.add('hidden');
+                return;
+            }
+            if (namaFileEl) {
+                namaFileEl.textContent = file.name;
+                namaFileEl.className = 'text-sm font-medium text-text-primary truncate';
+            }
+            var reader = new FileReader();
+            reader.onload = function (e) {
+                var teks = String(e.target.result || '');
+                var barisPertama = teks.split(/\r?\n/)[0] || '';
+                var cocok = barisPertama.match(/^--\s*Backup Database KasirKu\s*\(([^)]+)\)\s*$/);
+                if (cocok) {
+                    previewTanggal.textContent = 'File cadangan dibuat pada: ' + cocok[1];
+                } else {
+                    previewTanggal.textContent = 'Peringatan: File ini tidak dikenali sebagai file cadangan resmi KasirKu.';
+                }
+                previewBox.classList.remove('hidden');
+            };
+            reader.readAsText(file.slice(0, 256));
+        });
+
+        var formPulihkan = document.getElementById('form-pulihkan-data');
+        var btnPulihkan = document.getElementById('btn-pulihkan-data');
+        var btnPulihkanText = document.getElementById('btn-pulihkan-text');
+        if (formPulihkan && btnPulihkan) {
+            formPulihkan.addEventListener('submit', function () {
+                btnPulihkan.disabled = true;
+                if (btnPulihkanText) btnPulihkanText.textContent = 'Memulihkan data...';
+            });
+        }
+    })();
+</script>
 {% endblock %}

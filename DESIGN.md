@@ -127,7 +127,7 @@ Produk ini adalah sistem kasir (POS) web *offline-ready* untuk toko ritel UMKM (
 | **Laporan Penjualan & PDF** | Filter Harian/Bulanan/Tahunan, laba kotor, Export PDF | Admin | Menu `Laporan` | MVP |
 | **Shift Kasir** | Buka shift (modal awal) & tutup shift (rekonsiliasi) | Admin, Kasir | Menu `Shift Kasir` / status bar atas | MVP |
 | **Manajemen User & Audit Log** | Kelola akun Admin/Kasir & pantau log aktivitas | Admin | Menu `Pengguna & Log` | MVP |
-| **Pengaturan Toko & Backup** | Profil toko, tarif PPN default, unduh backup SQL | Admin | Menu `Pengaturan` | MVP |
+| **Pengaturan Toko & Cadangan Data** | Profil toko, tarif PPN default, unduh & pulihkan data cadangan | Admin | Menu `Pengaturan` | MVP |
 
 ---
 
@@ -203,8 +203,8 @@ Produk ini adalah sistem kasir (POS) web *offline-ready* untuk toko ritel UMKM (
    - *Komponen*: `Navigasi`, `Select`, `Input`, `Button`, `Card`, `Tabel/List`, `Badge`, `Empty State`.
 
 7. **Shift Kasir / Manajemen User & Audit Log / Pengaturan Toko**:
-   - *Urutan*: Header → Card Form Utama (Status Shift / Tambah User / Profil Toko) → Tabel Riwayat (Riwayat Shift / Daftar User & Audit Log / Tombol Backup SQL).
-   - *Primary Action*: `Mulai / Tutup Shift` (Shift), `+ Tambah User` (User), `Simpan Pengaturan` (Pengaturan). *Sekunder*: `Unduh Backup Database (.sql)`.
+   - *Urutan*: Header → Card Form Utama (Status Shift / Tambah User / Profil Toko) → Tabel Riwayat (Riwayat Shift / Daftar User & Audit Log / Panel Cadangkan & Pulihkan Data Toko).
+   - *Primary Action*: `Mulai / Tutup Shift` (Shift), `+ Tambah User` (User), `Simpan Pengaturan` (Pengaturan). *Sekunder*: `Unduh Data Cadangan`, `Pulihkan Data Toko` (konfirmasi password Admin).
    - *Komponen*: `Navigasi`, `Card`, `Input`, `Select`, `Button`, `Tabel/List`, `Badge`, `Modal/Sheet`, `Toast`.
 
 ---

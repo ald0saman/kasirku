@@ -12,7 +12,7 @@ Aplikasi Point of Sale (POS) berbasis web untuk toko ritel (1 outlet) yang diban
 - **Autentikasi & RBAC**: Login aman dengan peran `admin` dan `kasir`, proteksi CSRF, serta audit log aktivitas.
 - **Kasir POS & Quick-Hold**: Split-pane kasir dengan penomoran faktur otomatis, diskon, PPN, retur barang, dan fitur tahan/lanjutkan transaksi antrean (*Auto-Swap*).
 - **Master Data & Stok**: Manajemen barang, pelanggan, dan supplier lengkap dengan pencarian, pagination, dan peringatan stok menipis.
-- **Shift Kasir & Backup**: Buka/tutup shift dengan perhitungan selisih kas, pengaturan toko, serta ekspor backup database `.sql`.
+- **Shift Kasir & Cadangan Data**: Buka/tutup shift dengan perhitungan selisih kas, pengaturan toko, serta cadangkan & pulihkan data toko langsung dari UI Pengaturan.
 - **Laporan & Cetak PDF Offline**: Laporan penjualan harian/bulanan/tahunan, struk thermal 80mm, dan invoice A4 via `ReportLab`.
 
 ## Tech Stack
@@ -74,9 +74,11 @@ kasirku/
 ```
 
 ## Prosedur Backup & Rollback Rilis
-1. **Backup sebelum migrasi/update**:
-   - Via UI Admin: buka **Pengaturan** -> **Download Backup SQL** (atau jalankan `mysqldump -u root -p kasirku > backup_kasirku.sql`).
-2. **Rollback aplikasi & database jika rilis bermasalah**:
+1. **Cadangkan data sebelum migrasi/update**:
+   - Via UI Admin: buka **Pengaturan** -> **Unduh Data Cadangan** (atau via CLI: `mysqldump -u root -p kasirku > backup_kasirku.sql`).
+2. **Pulihkan data / rollback jika bermasalah**:
+   - Via UI Admin: buka **Pengaturan** -> **Pulihkan Data Toko**, pilih file cadangan, masukkan password Admin, lalu klik **Pulihkan Data Toko** (sistem otomatis menyimpan salinan data sebelumnya sebagai pengaman).
+   - Via CLI (jika aplikasi tidak dapat dibuka):
    ```bash
    git checkout <tag-atau-commit-sebelumnya>
    mysql -u root -p kasirku < backup_kasirku.sql

@@ -1,9 +1,11 @@
 """Service layer untuk logika autentikasi dan transaksi pembelian/penjualan."""
 from datetime import datetime
+import os
+import re
 from werkzeug.security import check_password_hash, generate_password_hash
 from database import Database
 from models import ItemHold, ItemKeranjang, ShiftKasir, TransaksiHold, User
-from repositories import UserRepository
+from repositories import PengaturanRepository, UserRepository
 
 METODE_BAYAR = ('Tunai', 'QRIS', 'Transfer', 'Debit')
 DISKON_TIPE = ('nominal', 'persen')
@@ -797,3 +799,189 @@ class TransaksiHoldService:
             raise
         finally:
             conn.close()
+
+
+class BackupService:
+    """Service pemulihan data cadangan dengan validasi ketat dan auto-backup darurat."""
+
+    MAX_BYTES = 15 * 1024 * 1024
+    _HEADER_RE = re.compile(r'^--\s*Backup Database KasirKu\s*\(([^)]+)\)\s*$')
+    _RE_SET_FK = re.compile(r'^SET\s+FOREIGN_KEY_CHECKS\s*=\s*[01]$', re.IGNORECASE)
+    _RE_DROP = re.compile(r'^DROP\s+TABLE\s+IF\s+EXISTS\s+`([a-z_]+)`$', re.IGNORECASE)
+    _RE_CREATE = re.compile(r'^CREATE\s+TABLE\s+`([a-z_]+)`\s*\(', re.IGNORECASE | re.DOTALL)
+    _RE_INSERT = re.compile(
+        r'^INSERT\s+INTO\s+`([a-z_]+)`\s*\([^)]+\)\s+VALUES\s*\(.+\)$',
+        re.IGNORECASE | re.DOTALL,
+    )
+    _KATA_TERLARANG = ('INTO OUTFILE', 'INTO DUMPFILE', 'LOAD_FILE', 'LOAD DATA', 'GRANT ', 'CREATE USER', 'DROP DATABASE')
+
+    @staticmethod
+    def _hapus_literal_string(stmt: str) -> str:
+        """Ganti literal string '...' menjadi '' agar kata di dalam data teks tidak salah diblokir."""
+        return re.sub(r"'(?:\\.|[^'\\])*'", "''", stmt)
+
+    def __init__(self, db: Database, pengaturan_repo: PengaturanRepository, backup_dir: str = 'backups'):
+        self.db = db
+        self.pengaturan_repo = pengaturan_repo
+        self.backup_dir = backup_dir
+        self._tabel_diizinkan = set(PengaturanRepository._TABEL_BACKUP)
+
+    @staticmethod
+    def _pecah_perintah(sql_text: str) -> list[str]:
+        """Pecah perintah SQL berdasarkan titik koma di luar literal string."""
+        perintah = []
+        buf = []
+        dalam_kutip = False
+        escape = False
+        for baris in sql_text.splitlines():
+            if not dalam_kutip and baris.strip().startswith('--'):
+                continue
+            for ch in baris + '\n':
+                if escape:
+                    buf.append(ch)
+                    escape = False
+                    continue
+                if ch == '\\' and dalam_kutip:
+                    buf.append(ch)
+                    escape = True
+                    continue
+                if ch == "'":
+                    dalam_kutip = not dalam_kutip
+                    buf.append(ch)
+                    continue
+                if ch == ';' and not dalam_kutip:
+                    stmt = ''.join(buf).strip()
+                    if stmt:
+                        perintah.append(stmt)
+                    buf = []
+                    continue
+                buf.append(ch)
+        sisa = ''.join(buf).strip()
+        if sisa:
+            perintah.append(sisa)
+        return perintah
+
+    def validasi_dan_parsing(self, sql_text: str) -> tuple[str, list[str]]:
+        """Validasi header, ukuran, dan daftar perintah file cadangan KasirKu."""
+        if not isinstance(sql_text, str) or not sql_text.strip():
+            raise ValueError('File cadangan kosong atau tidak dapat dibaca')
+        if len(sql_text.encode('utf-8')) > self.MAX_BYTES:
+            raise ValueError('Ukuran file cadangan melebihi batas maksimal 15 MB')
+
+        baris_awal = ''
+        for baris in sql_text.splitlines():
+            if baris.strip():
+                baris_awal = baris.strip()
+                break
+        cocok_header = self._HEADER_RE.match(baris_awal)
+        if not cocok_header:
+            raise ValueError('File bukan merupakan file cadangan resmi dari KasirKu')
+        tanggal_cadangan = cocok_header.group(1).strip()
+
+        perintah = self._pecah_perintah(sql_text)
+        if not perintah:
+            raise ValueError('File cadangan tidak berisi data untuk dipulihkan')
+
+        for stmt in perintah:
+            tanpa_string = self._hapus_literal_string(stmt).upper()
+            for kata in self._KATA_TERLARANG:
+                if kata in tanpa_string:
+                    raise ValueError('File cadangan mengandung perintah yang tidak diizinkan')
+
+            if self._RE_SET_FK.match(stmt):
+                continue
+
+            m_drop = self._RE_DROP.match(stmt)
+            if m_drop:
+                if m_drop.group(1) not in self._tabel_diizinkan:
+                    raise ValueError(f"Tabel '{m_drop.group(1)}' tidak dikenali oleh KasirKu")
+                continue
+
+            m_create = self._RE_CREATE.match(stmt)
+            if m_create:
+                if m_create.group(1) not in self._tabel_diizinkan:
+                    raise ValueError(f"Tabel '{m_create.group(1)}' tidak dikenali oleh KasirKu")
+                continue
+
+            m_insert = self._RE_INSERT.match(stmt)
+            if m_insert:
+                if m_insert.group(1) not in self._tabel_diizinkan:
+                    raise ValueError(f"Tabel '{m_insert.group(1)}' tidak dikenali oleh KasirKu")
+                continue
+
+            raise ValueError('File cadangan mengandung struktur yang tidak dikenali')
+
+        return tanggal_cadangan, perintah
+
+    def _eksekusi_perintah(self, daftar_perintah: list[str]) -> None:
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute('SET FOREIGN_KEY_CHECKS=0')
+                for stmt in daftar_perintah:
+                    cur.execute(stmt)
+                cur.execute('SET FOREIGN_KEY_CHECKS=1')
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    def pulihkan(self, sql_text: str, user_id: int) -> dict:
+        """Buat cadangan darurat otomatis lalu pulihkan data dari file cadangan tervalidasi."""
+        if type(user_id) is not int or user_id <= 0:
+            raise ValueError('ID pengguna tidak valid')
+
+        tanggal_cadangan, perintah = self.validasi_dan_parsing(sql_text)
+
+        os.makedirs(self.backup_dir, exist_ok=True)
+        cadangan_darurat = self.pengaturan_repo.ekspor_sql()
+        nama_file_darurat = f"auto_sebelum_pulihkan_{datetime.now().strftime('%Y%m%d_%H%M%S')}.sql"
+        path_darurat = os.path.join(self.backup_dir, nama_file_darurat)
+        with open(path_darurat, 'w', encoding='utf-8') as f:
+            f.write(cadangan_darurat)
+
+        try:
+            self._eksekusi_perintah(perintah)
+        except Exception as exc:
+            berhasil_kembalikan = False
+            try:
+                _, perintah_darurat = self.validasi_dan_parsing(cadangan_darurat)
+                self._eksekusi_perintah(perintah_darurat)
+                berhasil_kembalikan = True
+            except Exception:
+                berhasil_kembalikan = False
+            if berhasil_kembalikan:
+                raise ValueError(
+                    'Pemulihan gagal karena isi file cadangan bermasalah; data sebelumnya telah dikembalikan otomatis'
+                ) from exc
+            raise ValueError(
+                'Pemulihan gagal dan pengembalian otomatis mengalami kendala. Gunakan salinan darurat untuk memulihkan data'
+            ) from exc
+
+        conn = self.db.connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """INSERT INTO audit_logs (user_id, aksi, tabel, record_id, detail)
+                       VALUES (%s, %s, %s, %s, %s)""",
+                    (
+                        user_id,
+                        'RESTORE_DATA',
+                        'pengaturan_toko',
+                        1,
+                        f'Pulihkan data toko dari cadangan tertanggal {tanggal_cadangan}',
+                    ),
+                )
+            conn.commit()
+        except Exception:
+            conn.rollback()
+        finally:
+            conn.close()
+
+        return {
+            'tanggal_cadangan': tanggal_cadangan,
+            'jumlah_perintah': len(perintah),
+            'file_darurat': nama_file_darurat,
+        }

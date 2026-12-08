@@ -1,4 +1,5 @@
 """Controller Flask. Semua query master/riwayat diserahkan ke repository."""
+from datetime import datetime
 from functools import wraps
 import inspect
 import json
@@ -21,7 +22,7 @@ from repositories import (
     TransaksiHoldRepository,
     UserRepository,
 )
-from services import AuthService, ShiftService, TransaksiHoldService, TransaksiService
+from services import AuthService, BackupService, ShiftService, TransaksiHoldService, TransaksiService
 from pdf_service import PdfGenerator
 
 load_dotenv()
@@ -42,6 +43,7 @@ pengaturan_repo = PengaturanRepository(db)
 auth_service = AuthService(user_repo)
 transaksi = TransaksiService(db)
 shift_service = ShiftService(db)
+backup_service = BackupService(db, pengaturan_repo)
 hold_repo = TransaksiHoldRepository(db)
 hold_service = TransaksiHoldService(db)
 pdf_gen = PdfGenerator()
@@ -800,7 +802,18 @@ def pengaturan_page():
         except (ValueError, IntegrityError) as error:
             flash(f'Gagal menyimpan pengaturan: {error}', 'danger')
         return redirect(url_for('pengaturan_page'))
-    return render_template('pengaturan.html', toko=pengaturan_repo.ambil())
+    ringkasan_data = {'total_transaksi': 0, 'transaksi_terakhir': None}
+    if hasattr(pengaturan_repo, 'ringkasan_data_terkini'):
+        try:
+            ringkasan_data = pengaturan_repo.ringkasan_data_terkini()
+        except Exception:
+            pass
+    return render_template(
+        'pengaturan.html',
+        toko=pengaturan_repo.ambil(),
+        ringkasan_data=ringkasan_data,
+        cadangan_darurat=session.get('cadangan_darurat_terakhir'),
+    )
 
 
 @app.get('/pengaturan/backup')
@@ -808,11 +821,72 @@ def pengaturan_page():
 @role_required('admin')
 def pengaturan_backup():
     sql_dump = pengaturan_repo.ekspor_sql()
-    _catat_audit('BACKUP_SQL', 'pengaturan_toko', 1, 'Unduh backup database SQL')
+    _catat_audit('BACKUP_SQL', 'pengaturan_toko', 1, 'Unduh data cadangan toko')
+    nama_file = f"cadangan-kasirku-{datetime.now().strftime('%Y-%m-%d_%H-%M')}.sql"
     return Response(
         sql_dump,
         mimetype='application/sql',
-        headers={'Content-Disposition': 'attachment; filename="backup-kasirku.sql"'},
+        headers={'Content-Disposition': f'attachment; filename="{nama_file}"'},
+    )
+
+
+@app.post('/pengaturan/pulihkan')
+@login_required
+@role_required('admin')
+def pengaturan_pulihkan():
+    password = request.form.get('password_konfirmasi', '')
+    file_cadangan = request.files.get('file_cadangan')
+    try:
+        auth_service.autentikasi(session.get('username', ''), password)
+    except ValueError:
+        flash('Password Admin tidak sesuai. Pemulihan dibatalkan.', 'danger')
+        return redirect(url_for('pengaturan_page'))
+
+    if file_cadangan is None or not (file_cadangan.filename or '').strip():
+        flash('Pilih file cadangan terlebih dahulu.', 'danger')
+        return redirect(url_for('pengaturan_page'))
+
+    if not file_cadangan.filename.lower().endswith('.sql'):
+        flash('Format file tidak didukung. Gunakan file cadangan yang diunduh dari KasirKu.', 'danger')
+        return redirect(url_for('pengaturan_page'))
+
+    raw_bytes = file_cadangan.read(BackupService.MAX_BYTES + 1)
+    if len(raw_bytes) > BackupService.MAX_BYTES:
+        flash('Ukuran file cadangan melebihi batas maksimal 15 MB.', 'danger')
+        return redirect(url_for('pengaturan_page'))
+
+    try:
+        isi_teks = raw_bytes.decode('utf-8')
+        hasil = backup_service.pulihkan(isi_teks, int(session['user_id']))
+        session['cadangan_darurat_terakhir'] = hasil['file_darurat']
+        flash(
+            f"Data toko berhasil dipulihkan ke kondisi cadangan ({hasil['tanggal_cadangan']}). "
+            'Salinan data sebelumnya telah disimpan otomatis sebagai pengaman.',
+            'success',
+        )
+    except (UnicodeDecodeError, ValueError) as error:
+        flash(f'Gagal memulihkan data: {error}', 'danger')
+    return redirect(url_for('pengaturan_page'))
+
+
+@app.get('/pengaturan/cadangan-darurat')
+@login_required
+@role_required('admin')
+def pengaturan_cadangan_darurat():
+    nama_file = os.path.basename(str(session.get('cadangan_darurat_terakhir') or ''))
+    if not nama_file or not nama_file.startswith('auto_sebelum_pulihkan_') or not nama_file.endswith('.sql'):
+        flash('Tidak ada salinan data darurat pada sesi ini.', 'warning')
+        return redirect(url_for('pengaturan_page'))
+    path_file = os.path.join(backup_service.backup_dir, nama_file)
+    if not os.path.isfile(path_file):
+        flash('File salinan darurat tidak ditemukan.', 'warning')
+        return redirect(url_for('pengaturan_page'))
+    with open(path_file, 'r', encoding='utf-8') as f:
+        isi = f.read()
+    return Response(
+        isi,
+        mimetype='application/sql',
+        headers={'Content-Disposition': f'attachment; filename="{nama_file}"'},
     )
 
 
