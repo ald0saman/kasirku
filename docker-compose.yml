@@ -1,0 +1,23 @@
+services:
+  web:
+    build: .
+    container_name: kasirku_app
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-5000}:5000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      MYSQL_HOST: ${MYSQL_HOST:-host.docker.internal}
+      MYSQL_PORT: ${MYSQL_PORT:-3306}
+      MYSQL_USER: ${MYSQL_USER:-kasirku}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-}
+      MYSQL_DB: ${MYSQL_DB:-kasirku}
+      FLASK_SECRET_KEY: ${FLASK_SECRET_KEY:-ganti-dengan-secret-random-panjang}
+      FLASK_DEBUG: "0"
+      TZ: ${TZ:-Asia/Jakarta}
+    volumes:
+      - kasirku_backups:/app/backups
+
+volumes:
+  kasirku_backups:
