@@ -264,6 +264,60 @@
                 }
             });
 
+            window.showToast = function (message, category) {
+                var container = document.getElementById('toast-container');
+                if (!container || !message) return;
+
+                var isError = category === 'error' || category === 'danger';
+                var isWarning = category === 'warning';
+                var isUrgent = isError || isWarning;
+
+                var toast = document.createElement('div');
+                toast.setAttribute('role', isUrgent ? 'alert' : 'status');
+                toast.setAttribute('aria-live', isUrgent ? 'assertive' : 'polite');
+                toast.setAttribute('data-toast', '');
+                toast.className = 'pointer-events-auto flex items-center gap-3 p-3.5 rounded-lg bg-surface border shadow-md '
+                    + (isError ? 'border-error/40 text-error' : (isWarning ? 'border-warning/40 text-warning' : 'border-success/40 text-success'));
+
+                var icon = document.createElement('i');
+                icon.setAttribute('data-lucide', isError ? 'alert-circle' : (isWarning ? 'alert-triangle' : 'check-circle-2'));
+                icon.className = 'w-5 h-5 shrink-0';
+                icon.setAttribute('aria-hidden', 'true');
+
+                var textEl = document.createElement('p');
+                textEl.className = 'flex-1 text-sm font-medium text-text-primary';
+                textEl.textContent = String(message);
+
+                var closeBtnEl = document.createElement('button');
+                closeBtnEl.type = 'button';
+                closeBtnEl.setAttribute('data-toast-close', '');
+                closeBtnEl.setAttribute('aria-label', 'Tutup notifikasi');
+                closeBtnEl.className = 'inline-flex items-center justify-center min-h-[32px] min-w-[32px] rounded-md text-text-secondary hover:bg-neutral-100';
+
+                var closeIcon = document.createElement('i');
+                closeIcon.setAttribute('data-lucide', 'x');
+                closeIcon.className = 'w-4 h-4';
+                closeIcon.setAttribute('aria-hidden', 'true');
+                closeBtnEl.appendChild(closeIcon);
+
+                closeBtnEl.addEventListener('click', function () {
+                    toast.remove();
+                });
+
+                toast.appendChild(icon);
+                toast.appendChild(textEl);
+                toast.appendChild(closeBtnEl);
+                container.appendChild(toast);
+
+                if (window.lucide) {
+                    window.lucide.createIcons();
+                }
+
+                setTimeout(function () {
+                    if (toast.parentNode) toast.remove();
+                }, 4500);
+            };
+
             document.querySelectorAll('[data-modal-open]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     var target = document.getElementById(btn.getAttribute('data-modal-open'));

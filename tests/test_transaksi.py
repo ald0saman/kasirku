@@ -414,6 +414,10 @@ def test_pos_ui_checkout_json_detail_dan_retur_route(monkeypatch):
     assert 'data-qty-dec' in html
     assert 'data-qty-inc' in html
     assert 'function setQty(' in html
+    assert 'window.showToast = function' in html
+    assert 'function syncCatalogButtons(' in html
+    assert 'function notifyStockAlert(' in html
+    assert 'btnInc.disabled = (JENIS === \'penjualan\' && item.jumlah >= item.stok);' in html
 
     resp_beli = client.get('/transaksi/pembelian')
     html_beli = resp_beli.get_data(as_text=True)
