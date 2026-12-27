@@ -528,6 +528,27 @@
             renderCart();
         }
 
+        function setQty(barangId, rawValue) {
+            var idx = cart.findIndex(function (i) { return i.barang_id === barangId; });
+            if (idx === -1) return;
+            var item = cart[idx];
+            var cleaned = String(rawValue || '').replace(/[^0-9]/g, '');
+            var parsedQty = parseInt(cleaned, 10);
+            if (!cleaned || isNaN(parsedQty) || parsedQty <= 0) {
+                renderCart();
+                return;
+            }
+            if (JENIS === 'penjualan' && parsedQty > item.stok) {
+                item.jumlah = item.stok;
+                renderCart();
+                showError('Stok ' + item.nama + ' maksimal ' + item.stok + '.');
+                return;
+            }
+            item.jumlah = parsedQty;
+            hideError();
+            renderCart();
+        }
+
         function calcTotals() {
             var subtotal = cart.reduce(function (acc, item) { return acc + (item.harga * item.jumlah); }, 0);
             var diskonNominal = 0;
@@ -574,7 +595,10 @@
                 cartList.classList.remove('hidden');
                 cart.forEach(function (item) {
                     var row = document.createElement('div');
-                    row.className = 'py-2.5 flex items-center justify-between gap-2';
+                    row.className = 'py-2.5 space-y-2';
+
+                    var topRow = document.createElement('div');
+                    topRow.className = 'flex items-start justify-between gap-3';
 
                     var info = document.createElement('div');
                     info.className = 'min-w-0 flex-1';
@@ -583,6 +607,7 @@
                     title.textContent = item.nama;
                     var sub = document.createElement('p');
                     sub.className = 'text-xs text-text-secondary tabular-nums';
+                    sub.setAttribute('data-qty-sub', String(item.barang_id));
                     sub.textContent = formatRp(item.harga) + ' x ' + item.jumlah;
                     info.appendChild(title);
                     info.appendChild(sub);
@@ -597,9 +622,14 @@
                     btnDec.className = 'min-h-[32px] min-w-[32px] rounded-md border border-neutral-300 text-sm font-bold hover:bg-neutral-100';
                     btnDec.textContent = '-';
 
-                    var qtySpan = document.createElement('span');
-                    qtySpan.className = 'w-7 text-center text-sm font-semibold tabular-nums';
-                    qtySpan.textContent = String(item.jumlah);
+                    var qtyInput = document.createElement('input');
+                    qtyInput.type = 'text';
+                    qtyInput.inputMode = 'numeric';
+                    qtyInput.pattern = '[0-9]*';
+                    qtyInput.value = String(item.jumlah);
+                    qtyInput.setAttribute('data-qty-input', String(item.barang_id));
+                    qtyInput.setAttribute('aria-label', 'Jumlah ' + item.nama);
+                    qtyInput.className = 'w-14 min-h-[32px] px-1.5 text-center text-sm font-semibold tabular-nums rounded-md border border-neutral-300 bg-surface text-text-primary focus:border-primary-600 focus:outline-none';
 
                     var btnInc = document.createElement('button');
                     btnInc.type = 'button';
@@ -612,25 +642,39 @@
                     btnDel.type = 'button';
                     btnDel.setAttribute('data-qty-del', String(item.barang_id));
                     btnDel.setAttribute('aria-label', 'Hapus item');
-                    btnDel.className = 'min-h-[32px] min-w-[32px] rounded-md text-error hover:bg-red-50 text-xs font-semibold ml-1';
-                    btnDel.textContent = 'x';
+                    btnDel.className = 'inline-flex items-center justify-center min-h-[32px] min-w-[32px] rounded-md border border-error/30 bg-red-50 text-error hover:bg-red-100 transition-colors duration-150';
+                    var trashIcon = document.createElement('i');
+                    trashIcon.setAttribute('data-lucide', 'trash-2');
+                    trashIcon.className = 'w-4 h-4';
+                    trashIcon.setAttribute('aria-hidden', 'true');
+                    btnDel.appendChild(trashIcon);
 
                     controls.appendChild(btnDec);
-                    controls.appendChild(qtySpan);
+                    controls.appendChild(qtyInput);
                     controls.appendChild(btnInc);
-                    controls.appendChild(btnDel);
 
                     var totalSpan = document.createElement('span');
-                    totalSpan.className = 'text-sm font-semibold tabular-nums w-24 text-right';
+                    totalSpan.className = 'text-sm font-semibold tabular-nums shrink-0 text-right';
+                    totalSpan.setAttribute('data-qty-total', String(item.barang_id));
                     totalSpan.textContent = formatRp(item.harga * item.jumlah);
 
-                    row.appendChild(info);
-                    row.appendChild(controls);
-                    row.appendChild(totalSpan);
+                    topRow.appendChild(info);
+                    topRow.appendChild(totalSpan);
+
+                    var bottomRow = document.createElement('div');
+                    bottomRow.className = 'flex items-center justify-between gap-2';
+                    bottomRow.appendChild(controls);
+                    bottomRow.appendChild(btnDel);
+
+                    row.appendChild(topRow);
+                    row.appendChild(bottomRow);
                     cartList.appendChild(row);
                 });
             }
             updateTotalsUI();
+            if (window.lucide) {
+                window.lucide.createIcons();
+            }
         }
 
         var alertTimer = null;
@@ -683,6 +727,42 @@
                 if (dec) updateQty(parseInt(dec.getAttribute('data-qty-dec'), 10), -1);
                 if (inc) updateQty(parseInt(inc.getAttribute('data-qty-inc'), 10), 1);
                 if (del) updateQty(parseInt(del.getAttribute('data-qty-del'), 10), -999999);
+            });
+
+            cartList.addEventListener('input', function (e) {
+                var input = e.target.closest('[data-qty-input]');
+                if (!input) return;
+                var cleaned = input.value.replace(/[^0-9]/g, '');
+                if (input.value !== cleaned) {
+                    input.value = cleaned;
+                }
+                var barangId = parseInt(input.getAttribute('data-qty-input'), 10);
+                var item = cart.find(function (i) { return i.barang_id === barangId; });
+                if (!item) return;
+                var parsed = parseInt(cleaned, 10);
+                if (!cleaned || isNaN(parsed) || parsed <= 0) return;
+                var effectiveQty = (JENIS === 'penjualan' && parsed > item.stok) ? item.stok : parsed;
+                item.jumlah = effectiveQty;
+                var subEl = cartList.querySelector('[data-qty-sub="' + barangId + '"]');
+                if (subEl) subEl.textContent = formatRp(item.harga) + ' x ' + effectiveQty;
+                var totalEl = cartList.querySelector('[data-qty-total="' + barangId + '"]');
+                if (totalEl) totalEl.textContent = formatRp(item.harga * effectiveQty);
+                updateTotalsUI();
+            });
+
+            cartList.addEventListener('change', function (e) {
+                var input = e.target.closest('[data-qty-input]');
+                if (!input) return;
+                setQty(parseInt(input.getAttribute('data-qty-input'), 10), input.value);
+            });
+
+            cartList.addEventListener('keydown', function (e) {
+                var input = e.target.closest('[data-qty-input]');
+                if (!input) return;
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    input.blur();
+                }
             });
         }
 

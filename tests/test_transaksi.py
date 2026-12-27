@@ -388,6 +388,7 @@ def test_pos_ui_checkout_json_detail_dan_retur_route(monkeypatch):
     monkeypatch.setattr(app_module, 'auth_service', AuthService(user_repo))  # type: ignore[arg-type]
     monkeypatch.setattr(app_module, 'barang_repo', FakeBarangRepo())
     monkeypatch.setattr(app_module, 'pelanggan_repo', FakeOrangRepo())
+    monkeypatch.setattr(app_module, 'supplier_repo', FakeOrangRepo())
     monkeypatch.setattr(app_module, 'laporan_repo', FakeLapRepo())
     monkeypatch.setattr(app_module, 'transaksi', TransaksiService(db))  # type: ignore[arg-type]
 
@@ -409,6 +410,17 @@ def test_pos_ui_checkout_json_detail_dan_retur_route(monkeypatch):
     assert 'Kasir / Penjualan' not in html
     assert 'Riwayat Penjualan Terbaru' not in html
     assert '/transaksi/penjualan/riwayat' in html
+    assert 'data-qty-input' in html
+    assert 'data-qty-dec' in html
+    assert 'data-qty-inc' in html
+    assert 'function setQty(' in html
+
+    resp_beli = client.get('/transaksi/pembelian')
+    html_beli = resp_beli.get_data(as_text=True)
+    assert resp_beli.status_code == 200
+    assert 'data-qty-input' in html_beli
+    assert 'data-qty-dec' in html_beli
+    assert 'data-qty-inc' in html_beli
 
     # Halaman riwayat penjualan & pembelian terpisah
     resp_riwayat_jual = client.get('/transaksi/penjualan/riwayat')
