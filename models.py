@@ -45,6 +45,8 @@ class Barang:
             (self.stok_min, 'Stok minimum'),
         ):
             _wajib_int_non_negatif(nilai, label)
+        if self.harga_jual < self.harga_beli:
+            raise ValueError('Harga jual tidak boleh lebih rendah dari harga beli')
 
     def nilai_persediaan(self) -> int:
         """Hitung total nilai persediaan berdasarkan harga beli."""
