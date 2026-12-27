@@ -200,3 +200,59 @@ def test_dashboard_route_kpi_link_detail_tanpa_cdn_dan_empty_state(monkeypatch):
     assert empty_resp.status_code == 200
     assert 'Belum Ada Transaksi' in empty_html
     assert 'Semua Stok Aman' in empty_html
+
+
+def test_navbar_brand_dinamis_dan_fallback_aman(monkeypatch):
+    class _FakePengaturanRepo:
+        def __init__(self, nama_toko=None, error=False):
+            self._nama_toko = nama_toko
+            self._error = error
+
+        def ambil(self):
+            if self._error:
+                raise RuntimeError('DB tidak tersedia')
+            return {
+                'id': 1,
+                'nama_toko': self._nama_toko,
+                'alamat': '-',
+                'telepon': '-',
+                'ppn_default': 11.0,
+                'footer_struk': 'Terima kasih',
+            }
+
+    repo = FakeUserRepo()
+    monkeypatch.setattr(app_module, 'user_repo', repo)
+    monkeypatch.setattr(app_module, 'auth_service', AuthService(repo))  # type: ignore[arg-type]
+    monkeypatch.setattr(app_module, 'barang_repo', FakeBarangRepo())
+
+    client = app_module.app.test_client()
+    _login_as(client, 'kasir', 'kasir123')
+
+    # 1. Nama toko kustom tampil di sidebar desktop dan topbar mobile
+    monkeypatch.setattr(app_module, 'pengaturan_repo', _FakePengaturanRepo(nama_toko='Toko Sumber Rejeki'))
+    resp = client.get('/masterbarang')
+    html = resp.get_data(as_text=True)
+    assert resp.status_code == 200
+    assert '<span class="truncate">Toko Sumber Rejeki</span>' in html
+    assert '<span class="text-sm font-semibold text-text-primary lg:hidden truncate max-w-[180px]">Toko Sumber Rejeki</span>' in html
+
+    # 2. Fallback ke KasirKu saat DB error atau nama_toko kosong
+    monkeypatch.setattr(app_module, 'pengaturan_repo', _FakePengaturanRepo(error=True))
+    resp_err = client.get('/masterbarang')
+    html_err = resp_err.get_data(as_text=True)
+    assert resp_err.status_code == 200
+    assert '<span class="truncate">KasirKu</span>' in html_err
+
+    monkeypatch.setattr(app_module, 'pengaturan_repo', _FakePengaturanRepo(nama_toko='   '))
+    resp_empty = client.get('/masterbarang')
+    html_empty = resp_empty.get_data(as_text=True)
+    assert resp_empty.status_code == 200
+    assert '<span class="truncate">KasirKu</span>' in html_empty
+
+    # 3. Auto-escaping XSS pada nama toko
+    monkeypatch.setattr(app_module, 'pengaturan_repo', _FakePengaturanRepo(nama_toko='<script>alert(1)</script>'))
+    resp_xss = client.get('/masterbarang')
+    html_xss = resp_xss.get_data(as_text=True)
+    assert resp_xss.status_code == 200
+    assert '<script>alert(1)</script>' not in html_xss
+    assert '&lt;script&gt;alert(1)&lt;/script&gt;' in html_xss
