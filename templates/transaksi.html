@@ -484,16 +484,44 @@
             };
         }
 
+        function notifyStockAlert(msg, category) {
+            if (typeof window.showToast === 'function') {
+                window.showToast(msg, category || 'warning');
+            } else {
+                showError(msg);
+            }
+        }
+
+        function syncCatalogButtons() {
+            if (!catalogItems || !catalogItems.length) return;
+            catalogItems.forEach(function (el) {
+                var btn = el.querySelector('[data-add-cart]');
+                if (!btn) return;
+                if (JENIS !== 'penjualan') {
+                    btn.disabled = false;
+                    return;
+                }
+                var id = parseInt(el.getAttribute('data-id'), 10);
+                var stok = parseInt(el.getAttribute('data-stok'), 10) || 0;
+                var inCart = cart.find(function (i) { return i.barang_id === id; });
+                var inCartQty = inCart ? inCart.jumlah : 0;
+                btn.disabled = (stok <= 0 || inCartQty >= stok);
+            });
+        }
+
         function addToCart(barangId) {
             var el = catalogItems.find(function (c) { return parseInt(c.getAttribute('data-id'), 10) === barangId; });
             if (!el) return;
             var data = getCatalogData(el);
-            if (JENIS === 'penjualan' && data.stok <= 0) return;
+            if (JENIS === 'penjualan' && data.stok <= 0) {
+                notifyStockAlert('Stok ' + data.nama + ' habis.', 'error');
+                return;
+            }
 
             var existing = cart.find(function (item) { return item.barang_id === data.id; });
             if (existing) {
                 if (JENIS === 'penjualan' && existing.jumlah + 1 > data.stok) {
-                    showError('Stok ' + data.nama + ' tersisa ' + data.stok + '.');
+                    notifyStockAlert('Stok ' + data.nama + ' sudah mencapai batas maksimal (' + data.stok + ').', 'warning');
                     return;
                 }
                 existing.jumlah += 1;
@@ -519,7 +547,7 @@
             if (nextQty <= 0) {
                 cart.splice(idx, 1);
             } else if (JENIS === 'penjualan' && nextQty > item.stok) {
-                showError('Stok ' + item.nama + ' maksimal ' + item.stok + '.');
+                notifyStockAlert('Stok ' + item.nama + ' sudah mencapai batas maksimal (' + item.stok + ').', 'warning');
                 return;
             } else {
                 item.jumlah = nextQty;
@@ -541,7 +569,7 @@
             if (JENIS === 'penjualan' && parsedQty > item.stok) {
                 item.jumlah = item.stok;
                 renderCart();
-                showError('Stok ' + item.nama + ' maksimal ' + item.stok + '.');
+                notifyStockAlert('Jumlah ' + item.nama + ' melebihi batas stok tersedia (' + item.stok + ').', 'warning');
                 return;
             }
             item.jumlah = parsedQty;
@@ -635,7 +663,8 @@
                     btnInc.type = 'button';
                     btnInc.setAttribute('data-qty-inc', String(item.barang_id));
                     btnInc.setAttribute('aria-label', 'Tambah jumlah');
-                    btnInc.className = 'min-h-[32px] min-w-[32px] rounded-md border border-neutral-300 text-sm font-bold hover:bg-neutral-100';
+                    btnInc.className = 'min-h-[32px] min-w-[32px] rounded-md border border-neutral-300 text-sm font-bold hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed';
+                    btnInc.disabled = (JENIS === 'penjualan' && item.jumlah >= item.stok);
                     btnInc.textContent = '+';
 
                     var btnDel = document.createElement('button');
@@ -672,6 +701,7 @@
                 });
             }
             updateTotalsUI();
+            syncCatalogButtons();
             if (window.lucide) {
                 window.lucide.createIcons();
             }
@@ -747,6 +777,9 @@
                 if (subEl) subEl.textContent = formatRp(item.harga) + ' x ' + effectiveQty;
                 var totalEl = cartList.querySelector('[data-qty-total="' + barangId + '"]');
                 if (totalEl) totalEl.textContent = formatRp(item.harga * effectiveQty);
+                var incBtn = cartList.querySelector('[data-qty-inc="' + barangId + '"]');
+                if (incBtn) incBtn.disabled = (JENIS === 'penjualan' && effectiveQty >= item.stok);
+                syncCatalogButtons();
                 updateTotalsUI();
             });
 
