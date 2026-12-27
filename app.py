@@ -97,6 +97,8 @@ def periksa_csrf():
 
 @app.context_processor
 def helper_template():
+    pengaturan = _ambil_pengaturan_aman()
+    nama_toko = str(pengaturan.get('nama_toko') or '').strip() or 'KasirKu'
     return {
         'csrf_token': lambda: session['_csrf_token'],
         'current_user': {
@@ -106,6 +108,7 @@ def helper_template():
             'role': session.get('role'),
         } if 'user_id' in session else None,
         'active_shift': _shift_aktif_aman(),
+        'nama_toko': nama_toko,
     }
 
 
