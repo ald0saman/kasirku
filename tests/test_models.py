@@ -18,6 +18,11 @@ class TestModels(unittest.TestCase):
         self.assertEqual(b.stok_min, 5)
         self.assertFalse(b.is_stok_menipis())
 
+    def test_barang_harga_jual_minimal_harga_beli(self):
+        with self.assertRaisesRegex(ValueError, 'Harga jual tidak boleh lebih rendah'):
+            Barang('BRG01', 'Pulpen', 'Snowman', 2000, 1999, 10)
+        self.assertEqual(Barang('BRG01', 'Pulpen', 'Snowman', 2000, 2000, 10).harga_jual, 2000)
+
     def test_barang_stok_menipis(self):
         b = Barang('BRG02', 'Pensil', 'Faber', 1500, 2500, 3, stok_min=5)
         self.assertTrue(b.is_stok_menipis())

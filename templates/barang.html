@@ -272,6 +272,19 @@
 {% block scripts %}
 <script>
     (function () {
+        document.querySelectorAll('form').forEach(function (form) {
+            var beli = form.querySelector('[name="harga_beli"]');
+            var jual = form.querySelector('[name="harga_jual"]');
+            if (!beli || !jual) return;
+            function validasiHarga() {
+                var invalid = Number.isFinite(beli.valueAsNumber) &&
+                    Number.isFinite(jual.valueAsNumber) && jual.valueAsNumber < beli.valueAsNumber;
+                jual.setCustomValidity(invalid ? 'Harga jual tidak boleh lebih rendah dari harga beli.' : '');
+            }
+            beli.addEventListener('input', validasiHarga);
+            jual.addEventListener('input', validasiHarga);
+            validasiHarga();
+        });
         document.querySelectorAll('[data-modal-open]').forEach(function (btn) {
             btn.addEventListener('click', function () {
                 var target = document.getElementById(btn.getAttribute('data-modal-open'));

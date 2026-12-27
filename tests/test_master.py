@@ -222,6 +222,30 @@ def test_masterbarang_admin_crud_dan_kontak_empty_state(monkeypatch):
     assert 'Belum ada data pelanggan' in resp_kontak.get_data(as_text=True)
 
 
+def test_masterbarang_rejects_sale_below_purchase_price(monkeypatch):
+    user_repo = FakeUserRepo()
+    barang_repo = FakeMasterBarangRepo()
+    monkeypatch.setattr(app_module, 'user_repo', user_repo)
+    monkeypatch.setattr(app_module, 'auth_service', AuthService(user_repo))
+    monkeypatch.setattr(app_module, 'barang_repo', barang_repo)
+    client = app_module.app.test_client()
+    csrf = _login(client, 'admin', 'admin123')
+    data = {
+        '_csrf_token': csrf, 'kode_barang': 'BRG03', 'nama': 'Penghapus',
+        'merk': 'Joyko', 'harga_beli': '2000', 'harga_jual': '1999',
+        'stok': '1', 'stok_min': '0',
+    }
+    for path in ('/masterbarang', '/masterbarang/1/ubah'):
+        response = client.post(path, data=data, follow_redirects=False)
+        assert response.status_code == 302
+        with client.session_transaction() as session:
+            flashes = session.get('_flashes', [])
+            assert any(category == 'danger' and 'Harga jual tidak boleh lebih rendah' in message
+                       for category, message in flashes)
+            session.pop('_flashes', None)
+    assert len(barang_repo.items) == 2
+
+
 def test_master_semua_halaman_paginasi():
     db = FakeDB(rows=[{'id': 1, 'kode_barang': 'BRG01', 'nama': 'Pulpen', 'total': 55}])
     res_b = BarangRepository(db).semua_halaman('Pulpen', page=2, per_page=25)  # type: ignore[arg-type]
